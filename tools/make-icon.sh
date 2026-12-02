@@ -1,7 +1,9 @@
 #!/bin/bash
 # Build App/AppIcon.icns from the source artwork App/AppIcon.png.
 #
-# App/AppIcon.png (the traditional Yahoo! KeyKey logo, 512×512) is the source of truth.
+# App/AppIcon.png (512×512) is the source of truth. In this fork it is the fork's own artwork —
+# a white "Y" on a black rounded square, drawn by tools/draw-icons.swift — rather than Yahoo's
+# logo, which is a trademark this project has no licence to use.
 # This script downsamples it to every standard iconset size with `sips` and assembles the
 # icns with `iconutil`. Self-contained and reproducible: edit App/AppIcon.png and re-run.
 #
@@ -33,9 +35,9 @@ echo "==> Done: $ROOT/App/AppIcon.icns"
 
 # The input-source picker / menu show a per-input-mode icon referenced from
 # Info.plist (tsInputMode*IconFileKey). Without it macOS draws a generic gray
-# placeholder. This fork uses the original Yahoo! KeyKey menu icon — the purple
-# square with the white "Y!" — kept as App/MenuIcon.png (16×16) and
-# App/MenuIcon@2x.png (32×32); they are only converted to TIFF here, not scaled.
+# placeholder. The menu icon is the same white-Y-on-black artwork, drawn at
+# its own pixel sizes as App/MenuIcon.png (16×16) and App/MenuIcon@2x.png
+# (32×32) by tools/draw-icons.swift; they are only converted to TIFF here.
 echo "==> Rendering input-mode TIFFs (YahooKeyKey.tiff + @2x)"
 sips -s format tiff "$ROOT/App/MenuIcon.png" --out "$ROOT/App/YahooKeyKey.tiff" >/dev/null
 sips -s format tiff "$ROOT/App/MenuIcon@2x.png" --out "$ROOT/App/YahooKeyKey@2x.tiff" >/dev/null

@@ -33,9 +33,9 @@ echo "==> Done: $ROOT/App/AppIcon.icns"
 
 # The input-source picker / menu show a per-input-mode icon referenced from
 # Info.plist (tsInputMode*IconFileKey). Without it macOS draws a generic gray
-# placeholder. Emit a 16×16 (+@2x 32×32) TIFF from the same purple artwork so
-# 倉頡/速成 show the Yahoo! KeyKey logo. (Matches McBopomofo's Bopomofo.tiff.)
+# placeholder. This fork uses the original Yahoo! KeyKey menu icon — the purple
+# square with the white "Y!" — kept as App/MenuIcon.png (16×16) and
+# App/MenuIcon@2x.png (32×32); they are only converted to TIFF here, not scaled.
 echo "==> Rendering input-mode TIFFs (YahooKeyKey.tiff + @2x)"
-sips -s format tiff -z 16 16 "$SRC" --out "$ROOT/App/YahooKeyKey.tiff" >/dev/null
-sips -s format tiff -z 32 32 "$SRC" --out "$ROOT/App/YahooKeyKey@2x.tiff" >/dev/null
-echo "==> Done: $ROOT/App/YahooKeyKey.tiff, $ROOT/App/YahooKeyKey@2x.tiff"
+sips -s format tiff "$ROOT/App/MenuIcon.png" --out "$ROOT/App/YahooKeyKey.tiff" >/dev/null
+sips -s format tiff "$ROOT/App/MenuIcon@2x.png" --out "$ROOT/App/YahooKeyKey@2x.tiff" >/dev/null

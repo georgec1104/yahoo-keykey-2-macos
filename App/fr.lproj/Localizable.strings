@@ -3,6 +3,15 @@
 
 /* Sidebar pane title (General). Other panes use DragonKit's built-in titles. */
 "keykey.pane.general" = "Général";
+"keykey.pane.userPhrases" = "Expressions personnelles";
+"keykey.userPhrases.howTo" = "Ajouter une expression";
+"keykey.userPhrases.howToBody" = "En Zhuyin intelligent, tant que le texte est souligné, maintenez Maj et appuyez sur ← ou → pour marquer de 2 à 10 caractères, puis appuyez sur Retour. Dans la liste des candidats, vos expressions portent la mention 自訂 ; appuyez sur Maj + Suppr sur l’une d’elles pour la supprimer.";
+"keykey.userPhrases.listTitle" = "Vos expressions (%d)";
+"keykey.userPhrases.empty" = "Aucune expression personnelle pour l’instant.";
+"keykey.userPhrases.search" = "Rechercher";
+"keykey.userPhrases.delete" = "Supprimer";
+"keykey.userPhrases.deleteAll" = "Tout supprimer";
+"keykey.userPhrases.deleteAllConfirm" = "Supprimer toutes les expressions personnelles ?";
 
 /* General pane */
 "keykey.general.input" = "Saisie";

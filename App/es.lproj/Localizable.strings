@@ -3,6 +3,15 @@
 
 /* Sidebar pane title (General). Other panes use DragonKit's built-in titles. */
 "keykey.pane.general" = "General";
+"keykey.pane.userPhrases" = "Frases propias";
+"keykey.userPhrases.howTo" = "Cómo añadir una frase";
+"keykey.userPhrases.howToBody" = "En Zhuyin inteligente, mientras el texto sigue subrayado, mantén pulsada Mayús y pulsa ← o → para marcar de 2 a 10 caracteres; luego pulsa Retorno. En la lista de candidatos tus frases llevan la etiqueta 自訂; pulsa Mayús + Suprimir sobre una para eliminarla.";
+"keykey.userPhrases.listTitle" = "Tus frases (%d)";
+"keykey.userPhrases.empty" = "Aún no hay frases propias.";
+"keykey.userPhrases.search" = "Buscar";
+"keykey.userPhrases.delete" = "Eliminar";
+"keykey.userPhrases.deleteAll" = "Eliminar todas";
+"keykey.userPhrases.deleteAllConfirm" = "¿Eliminar todas las frases propias?";
 
 /* General pane */
 "keykey.general.input" = "Entrada";

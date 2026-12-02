@@ -60,6 +60,23 @@ public final class UserPhraseStore {
         return true
     }
 
+    /// Every phrase, newest first — for the Settings list.
+    public var entries: [(key: String, value: String)] { order }
+
+    public func contains(key: String, value: String) -> Bool {
+        table[key]?.contains(value) ?? false
+    }
+
+    /// Forget a phrase. False if it was not there.
+    @discardableResult
+    public func remove(key: String, value: String) -> Bool {
+        guard contains(key: key, value: value) else { return false }
+        order.removeAll { $0.key == key && $0.value == value }
+        rebuild()
+        save()
+        return true
+    }
+
     /// Re-read the file if it was edited (or removed) since it was last read or written.
     public func reloadIfChanged() {
         guard fileURL != nil, modificationDate() != loadedModificationDate else { return }

@@ -78,6 +78,23 @@ final class SmartZhuyinEngineTests: XCTestCase {
         XCTAssertEqual(habit.composingText, "妳好")
     }
 
+    func testAUserPhraseCanBeForgottenFromTheCandidateList() {
+        let store = UserPhraseStore()
+        XCTAssertTrue(store.add(readings: ["ㄋㄧˇ", "ㄏㄠˇ"], value: "妳好"))
+        let e = engine(phrases: store)
+        type("nefhwf", into: e)
+        XCTAssertEqual(e.composingText, "妳好")
+        guard let taught = e.candidates.firstIndex(of: "妳好"),
+              let model = e.candidates.firstIndex(of: "你好") else { return XCTFail("candidates missing") }
+        XCTAssertTrue(e.isUserPhrase(candidateAt: taught))
+        XCTAssertFalse(e.isUserPhrase(candidateAt: model))
+        XCTAssertNil(e.removeUserPhrase(candidateAt: model), "a model word cannot be removed")
+        XCTAssertEqual(e.removeUserPhrase(candidateAt: taught), "妳好")
+        XCTAssertTrue(store.isEmpty)
+        XCTAssertEqual(e.composingText, "你好")
+        XCTAssertEqual(store.entries.count, 0)
+    }
+
     func testAPhraseLongerThanAnyModelWordIsStillWalked() {
         let store = UserPhraseStore()
         XCTAssertTrue(store.add(readings: ["ㄕˋ", "ㄋㄧˇ", "ㄏㄠˇ"], value: "事妳好"))

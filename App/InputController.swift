@@ -237,7 +237,7 @@ final class InputController: IMKInputController {
         menu.addItem(codeHint)
 
         // 自訂詞 are taught while typing (Shift + ←/→, then Return, in 智慧注音); this opens the
-        // plain-text list so one can be removed.
+        // Settings pane that lists them, where one can be removed.
         let phrases = NSMenuItem(title: "編輯自訂詞…", action: #selector(openUserPhrases), keyEquivalent: "")
         phrases.target = self
         menu.addItem(phrases)
@@ -382,17 +382,7 @@ final class InputController: IMKInputController {
     }
 
     @objc private func openUserPhrases() {
-        let url = UserPhraseStore.defaultFileURL(directory: SharedResources.supportDirectory)
-        if !FileManager.default.fileExists(atPath: url.path) {
-            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
-                                                     withIntermediateDirectories: true,
-                                                     attributes: [.posixPermissions: 0o700])
-            let header = "# Yahoo! KeyKey 2 自訂詞 (user phrases). One per line: <reading> <phrase>.\n"
-                + "# 在智慧注音中按住 Shift 再按 ←/→ 選取文字，按 Enter 即可加入。刪除一行即可移除該詞。\n"
-            FileManager.default.createFile(atPath: url.path, contents: Data(header.utf8),
-                                           attributes: [.posixPermissions: 0o600])
-        }
-        NSWorkspace.shared.open(url)
+        MainActor.assumeIsolated { AppMenuController.shared.openUserPhrases() }
     }
 
     @objc private func toggleCodeHint() {
@@ -669,6 +659,19 @@ final class InputController: IMKInputController {
                         refresh(client)
                         showMarkHint(smart, client)
                     }
+                    return true
+                }
+                // Shift + Delete forgets the 自訂詞 the candidate list is on — the highlighted row,
+                // or the first row of the page when none is. On any other candidate it is an
+                // ordinary Delete, below.
+                if held == [.shift], event.keyCode == 51, smart.markedRange == nil,
+                   let text = smart.removeUserPhrase(
+                       candidateAt: candidateHighlight ?? candidatePage * InputController.pageSize) {
+                    candidateHighlight = nil
+                    candidatePage = 0
+                    refresh(client)
+                    InputController.modeIndicator.flash("已移除自訂詞「\(text)」",
+                                                        near: caretRect(client), for: 1.5)
                     return true
                 }
                 if smart.markedRange != nil {
@@ -1231,10 +1234,20 @@ final class InputController: IMKInputController {
             } else {
                 hints = []
             }
+            // 智慧注音: tag the rows that are the user's own 自訂詞 (Shift + Delete forgets one).
+            var rowHints = hints
+            if associations.isEmpty, let smart = engine as? SmartZhuyinEngine {
+                for i in shown.indices where smart.isUserPhrase(candidateAt: start + i) {
+                    if rowHints.count < shown.count {
+                        rowHints += [String?](repeating: nil, count: shown.count - rowHints.count)
+                    }
+                    rowHints[i] = [rowHints[i], "自訂"].compactMap { $0 }.joined(separator: " ")
+                }
+            }
             var rect = NSRect.zero
             client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
             candidateWindow.show(page, page: candidatePage, pageCount: pageCount,
-                                 fontSize: Preferences.candidateFontSize, hints: hints,
+                                 fontSize: Preferences.candidateFontSize, hints: rowHints,
                                  selected: associations.isEmpty
                                      ? candidateHighlight.map { $0 - candidatePage * size } : nil,
                                  near: rect)

@@ -45,6 +45,7 @@ final class AppMenuController {
     private var settingsPanes: [AnySettingsPane] {
         [
             AnySettingsPane(GeneralPane(model: model)),
+            AnySettingsPane(UserPhrasesPane()),
             AnySettingsPane(BackupSettingsPane(config: backupConfig)),
             AnySettingsPane(WhatsNewSettingsPane(content: WhatsNewConfig.content)),
             AnySettingsPane(UpdatesSettingsPane(updater: updater)),
@@ -149,6 +150,12 @@ final class AppMenuController {
 
     func openSettings() {
         selection.paneID = "general"
+        model.syncFromPreferences()
+        settingsController.show()
+    }
+
+    func openUserPhrases() {
+        selection.paneID = "userPhrases"
         model.syncFromPreferences()
         settingsController.show()
     }

@@ -3,6 +3,15 @@
 
 /* Sidebar pane title (General). Other panes use DragonKit's built-in titles. */
 "keykey.pane.general" = "General";
+"keykey.pane.userPhrases" = "User Phrases";
+"keykey.userPhrases.howTo" = "Adding a phrase";
+"keykey.userPhrases.howToBody" = "In Smart Zhuyin, while your text is still underlined, hold Shift and press ← or → to mark 2 to 10 characters, then press Return. In the candidate list, your phrases are tagged 自訂; press Shift + Delete on one to remove it.";
+"keykey.userPhrases.listTitle" = "Your phrases (%d)";
+"keykey.userPhrases.empty" = "No user phrases yet.";
+"keykey.userPhrases.search" = "Search";
+"keykey.userPhrases.delete" = "Remove";
+"keykey.userPhrases.deleteAll" = "Remove All";
+"keykey.userPhrases.deleteAllConfirm" = "Remove all user phrases?";
 
 /* General pane */
 "keykey.general.input" = "Input";

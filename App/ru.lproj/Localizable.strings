@@ -3,6 +3,15 @@
 
 /* Sidebar pane title (General). Other panes use DragonKit's built-in titles. */
 "keykey.pane.general" = "Основные";
+"keykey.pane.userPhrases" = "Свои фразы";
+"keykey.userPhrases.howTo" = "Как добавить фразу";
+"keykey.userPhrases.howToBody" = "В умном чжуинь, пока текст подчёркнут, удерживайте Shift и нажимайте ← или →, чтобы выделить от 2 до 10 знаков, затем нажмите Return. В списке кандидатов свои фразы помечены 自訂; нажмите Shift + Delete на такой фразе, чтобы удалить её.";
+"keykey.userPhrases.listTitle" = "Ваши фразы (%d)";
+"keykey.userPhrases.empty" = "Своих фраз пока нет.";
+"keykey.userPhrases.search" = "Поиск";
+"keykey.userPhrases.delete" = "Удалить";
+"keykey.userPhrases.deleteAll" = "Удалить все";
+"keykey.userPhrases.deleteAllConfirm" = "Удалить все свои фразы?";
 
 /* General pane */
 "keykey.general.input" = "Ввод";

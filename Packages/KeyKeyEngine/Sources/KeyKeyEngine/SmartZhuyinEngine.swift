@@ -224,6 +224,26 @@ public final class SmartZhuyinEngine {
         return text
     }
 
+    /// Whether the candidate at `index` (into `candidates`) is one of the user's 自訂詞.
+    public func isUserPhrase(candidateAt index: Int) -> Bool {
+        guard let userPhrases, markAnchor == nil, index >= 0, index < picks.count else { return false }
+        let pick = picks[index]
+        return userPhrases.contains(key: finishedReadings[pick.range].joined(separator: "-"),
+                                    value: pick.value)
+    }
+
+    /// Forget the 自訂詞 at `index` and re-read the sentence without it. Returns the phrase, or
+    /// nil if that candidate is not one.
+    @discardableResult
+    public func removeUserPhrase(candidateAt index: Int) -> String? {
+        guard isUserPhrase(candidateAt: index), let userPhrases else { return nil }
+        let pick = picks[index]
+        userPhrases.remove(key: finishedReadings[pick.range].joined(separator: "-"), value: pick.value)
+        overrides.removeAll { $0 == pick }
+        rewalk()
+        return pick.value
+    }
+
     // One character per finished syllable, as displayed — nil if some word of the walk does not
     // line up one character to a syllable (a raw 注音 fallback), where a mark cannot be read off.
     private var syllableCharacters: [Character]? {

@@ -3,6 +3,15 @@
 
 /* Sidebar pane title (General). Other panes use DragonKit's built-in titles. */
 "keykey.pane.general" = "一般";
+"keykey.pane.userPhrases" = "ユーザー語句";
+"keykey.userPhrases.howTo" = "語句の追加方法";
+"keykey.userPhrases.howToBody" = "スマート注音で、文字に下線が付いている間に Shift を押しながら ← または → で 2〜10 文字を選び、Return を押します。候補リストではユーザー語句に「自訂」と表示され、その語句の上で Shift + Delete を押すと削除できます。";
+"keykey.userPhrases.listTitle" = "登録した語句（%d）";
+"keykey.userPhrases.empty" = "ユーザー語句はまだありません。";
+"keykey.userPhrases.search" = "検索";
+"keykey.userPhrases.delete" = "削除";
+"keykey.userPhrases.deleteAll" = "すべて削除";
+"keykey.userPhrases.deleteAllConfirm" = "すべてのユーザー語句を削除しますか？";
 
 /* General pane */
 "keykey.general.input" = "入力";

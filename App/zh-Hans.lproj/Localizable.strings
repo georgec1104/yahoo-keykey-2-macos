@@ -3,6 +3,15 @@
 
 /* Sidebar pane title (General). Other panes use DragonKit's built-in titles. */
 "keykey.pane.general" = "通用";
+"keykey.pane.userPhrases" = "自定词";
+"keykey.userPhrases.howTo" = "如何加入自定词";
+"keykey.userPhrases.howToBody" = "在智慧注音中，文字仍有下划线时，按住 Shift 再按 ← 或 → 选取 2 到 10 个字，然后按 Enter。选字窗口中的自定词会标示「自訂」，在该词上按 Shift + Delete 即可移除。";
+"keykey.userPhrases.listTitle" = "我的自定词（%d）";
+"keykey.userPhrases.empty" = "尚未加入任何自定词。";
+"keykey.userPhrases.search" = "搜索";
+"keykey.userPhrases.delete" = "移除";
+"keykey.userPhrases.deleteAll" = "全部移除";
+"keykey.userPhrases.deleteAllConfirm" = "要移除所有自定词吗？";
 
 /* General pane */
 "keykey.general.input" = "输入";

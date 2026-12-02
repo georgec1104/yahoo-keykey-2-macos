@@ -3,6 +3,15 @@
 
 /* Sidebar pane title (General). Other panes use DragonKit's built-in titles. */
 "keykey.pane.general" = "일반";
+"keykey.pane.userPhrases" = "사용자 구문";
+"keykey.userPhrases.howTo" = "구문 추가 방법";
+"keykey.userPhrases.howToBody" = "스마트 주음에서 글자에 밑줄이 있는 동안 Shift를 누른 채 ← 또는 →로 2~10자를 선택한 다음 Return을 누릅니다. 후보 목록에서 사용자 구문은 「自訂」로 표시되며, 해당 구문에서 Shift + Delete를 누르면 삭제됩니다.";
+"keykey.userPhrases.listTitle" = "내 구문(%d)";
+"keykey.userPhrases.empty" = "아직 사용자 구문이 없습니다.";
+"keykey.userPhrases.search" = "검색";
+"keykey.userPhrases.delete" = "삭제";
+"keykey.userPhrases.deleteAll" = "모두 삭제";
+"keykey.userPhrases.deleteAllConfirm" = "모든 사용자 구문을 삭제하시겠습니까?";
 
 /* General pane */
 "keykey.general.input" = "입력";

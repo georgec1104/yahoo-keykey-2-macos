@@ -4,6 +4,16 @@
   <p><strong>Four Traditional-Chinese input methods for macOS: Cangjie (倉頡), Simplex (速成), Zhuyin (注音) &amp; Pinyin (拼音)</strong></p>
 </div>
 
+> **Personal fork.** This is a fork of
+> [teddychan/yahoo-keykey-2-macos](https://github.com/teddychan/yahoo-keykey-2-macos).
+> All credit for Yahoo! KeyKey 2 goes to Teddy Chan and the people listed in
+> [CREDITS.md](CREDITS.md). This fork adds two classic Yahoo! KeyKey 1 behaviours:
+> **Caps Lock English mode** (Caps Lock on types lowercase letters, Shift + letter uppercase,
+> digits and half-width punctuation) and **standalone tone marks** in 注音 (a tone key pressed
+> with nothing composing types ˊ ˇ ˋ ˙). It is built locally with automatic updates turned off:
+> `./tools/build-app.sh && ./tools/install-local.sh`. For official releases, use the original
+> project.
+
 **Yahoo! KeyKey 2** is an independent, open-source rebuild — in Swift — of the classic
 **Yahoo! KeyKey (Yahoo!奇摩輸入法)** Traditional-Chinese input method that many Mac users
 loved. It brings that typing experience back to modern macOS with four input methods — **倉頡**

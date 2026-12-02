@@ -682,6 +682,20 @@ final class InputController: IMKInputController {
             // immediately (like 倉頡/速成), while multi-syllable phrases can be picked syllable by
             // syllable; Space still commits everything at once.
             // (On 大千/倚天 the digits are 注音 keys, so they type instead — see zhuyinClaimsKey.)
+            // 智慧注音: the bare digits are taken (they type 注音), so Shift + 1–9 is the number pick
+            // for the candidate list on screen — matched by physical key, since Shift turns the
+            // character into a symbol (4 → $). Without this the composition was committed and
+            // the symbol typed instead.
+            if engine is SmartZhuyinEngine, !engine.candidates.isEmpty,
+               let d = KeyEventPolicy.associationSelectionDigit(trigger: .shift,
+                                                                characters: event.characters,
+                                                                modifierFlags: event.modifierFlags,
+                                                                keyCode: event.keyCode) {
+                guard let index = KeyEventPolicy.candidateIndex(digit: d, page: candidatePage,
+                                                               pageSize: InputController.pageSize,
+                                                               count: engine.candidates.count) else { return true }
+                return pickCandidate(index, phrase: phrase, client: client)
+            }
             if let chars = event.characters, let d = Int(chars), (1...9).contains(d),
                !(chars.first.map(zhuyinClaimsKey) ?? false) {
                 guard let index = KeyEventPolicy.candidateIndex(digit: d, page: candidatePage,

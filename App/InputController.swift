@@ -722,6 +722,18 @@ final class InputController: IMKInputController {
                     candidateHighlight = min(max(next, 0), count - 1)
                     candidatePage = (candidateHighlight ?? 0) / InputController.pageSize
                     refresh(client); return true
+                case 48, 121, 116 where count > 0
+                    && event.modifierFlags.intersection([.control, .option, .command]).isEmpty:
+                    // Tab / Shift + Tab / Page Down / Page Up turn the candidate page. The highlight
+                    // is dropped: it belonged to the page just left.
+                    if let page = KeyEventPolicy.smartCandidatePage(
+                        keyCode: event.keyCode, shift: event.modifierFlags.contains(.shift),
+                        page: candidatePage, lastPage: (count - 1) / InputController.pageSize) {
+                        candidateHighlight = nil
+                        candidatePage = page
+                        refresh(client)
+                    }
+                    return true
                 default:
                     if let highlighted = candidateHighlight {
                         if event.keyCode == 49 || event.keyCode == 36 { // Space / Return

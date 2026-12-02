@@ -155,6 +155,25 @@ enum KeyEventPolicy {
         }
     }
 
+    /// The page a 智慧注音 candidate-list paging key moves to, or nil when the key is not one.
+    /// Tab goes to the next page and Shift + Tab to the previous one, wrapping round at either end
+    /// (Tab is the one key within reach that types nothing in 注音); Page Down / Page Up do the
+    /// same without wrapping. On a single page they are still paging keys — the answer is page 0 —
+    /// so they are consumed rather than committing the sentence.
+    static func smartCandidatePage(keyCode: UInt16, shift: Bool, page: Int, lastPage: Int) -> Int? {
+        let last = max(0, lastPage)
+        switch keyCode {
+        case 48: // Tab
+            return shift ? (page > 0 ? page - 1 : last) : (page < last ? page + 1 : 0)
+        case 121: // Page Down
+            return min(page + 1, last)
+        case 116: // Page Up
+            return max(page - 1, 0)
+        default:
+            return nil
+        }
+    }
+
     /// The page SPACE moves to, wrapping `lastPage` → first — or nil on a single page, where there
     /// is nothing to page and Space keeps its other meaning (dismiss the 聯想 suggestions and
     /// insert a literal space; with candidates up, commit the first one). Nil too past `lastPage`:

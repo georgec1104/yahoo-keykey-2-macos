@@ -32,6 +32,24 @@ final class KeyEventPolicyTests: XCTestCase {
         XCTAssertTrue(KeyEventPolicy.withoutCapsLock(plain) === plain)
     }
 
+    // MARK: smartCandidatePage (智慧注音 candidate paging keys)
+
+    func testTabPagesForwardAndShiftTabBackWrappingRound() {
+        XCTAssertEqual(KeyEventPolicy.smartCandidatePage(keyCode: 48, shift: false, page: 0, lastPage: 2), 1)
+        XCTAssertEqual(KeyEventPolicy.smartCandidatePage(keyCode: 48, shift: false, page: 2, lastPage: 2), 0)
+        XCTAssertEqual(KeyEventPolicy.smartCandidatePage(keyCode: 48, shift: true, page: 0, lastPage: 2), 2)
+        XCTAssertEqual(KeyEventPolicy.smartCandidatePage(keyCode: 48, shift: true, page: 2, lastPage: 2), 1)
+        // A single page: still a paging key, staying where it is.
+        XCTAssertEqual(KeyEventPolicy.smartCandidatePage(keyCode: 48, shift: false, page: 0, lastPage: 0), 0)
+    }
+
+    func testPageDownAndPageUpClampAndOtherKeysAreNotPagingKeys() {
+        XCTAssertEqual(KeyEventPolicy.smartCandidatePage(keyCode: 121, shift: false, page: 1, lastPage: 2), 2)
+        XCTAssertEqual(KeyEventPolicy.smartCandidatePage(keyCode: 121, shift: false, page: 2, lastPage: 2), 2)
+        XCTAssertEqual(KeyEventPolicy.smartCandidatePage(keyCode: 116, shift: false, page: 0, lastPage: 2), 0)
+        XCTAssertNil(KeyEventPolicy.smartCandidatePage(keyCode: 49, shift: false, page: 0, lastPage: 2))
+    }
+
     // MARK: ShiftTapDetector (中英切換鍵 = Shift)
 
     func testLoneShiftTapToggles() {

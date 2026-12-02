@@ -141,6 +141,14 @@ final class InputController: IMKInputController {
         self.engine = modules[0].makeEngine()
         super.init(server: server, delegate: delegate, client: inputClient)
 
+        // A click on the ✕ beside a 自訂詞 in the candidate list forgets it. The row is on the
+        // page currently shown; the client is whichever app this controller is typing into.
+        candidateWindow.onDeleteRow = { [weak self] row in
+            guard let self, let client = self.client() as? IMKTextInput else { return }
+            self.removeUserPhrase(candidateAt: self.candidatePage * InputController.pageSize + row,
+                                  client: client)
+        }
+
         // Rebuild the live engine when the user changes 倉頡版本 or the 注音鍵盤 in Settings (or,
         // for the keyboard, from the input menu), so the new table/order/layout applies
         // immediately without re-selecting the input method. Both notifications do the same thing
@@ -665,13 +673,8 @@ final class InputController: IMKInputController {
                 // or the first row of the page when none is. On any other candidate it is an
                 // ordinary Delete, below.
                 if held == [.shift], event.keyCode == 51, smart.markedRange == nil,
-                   let text = smart.removeUserPhrase(
-                       candidateAt: candidateHighlight ?? candidatePage * InputController.pageSize) {
-                    candidateHighlight = nil
-                    candidatePage = 0
-                    refresh(client)
-                    InputController.modeIndicator.flash("已移除自訂詞「\(text)」",
-                                                        near: caretRect(client), for: 1.5)
+                   removeUserPhrase(candidateAt: candidateHighlight ?? candidatePage * InputController.pageSize,
+                                    client: client) {
                     return true
                 }
                 if smart.markedRange != nil {
@@ -1098,6 +1101,19 @@ final class InputController: IMKInputController {
         }
     }
 
+    // Forget the 自訂詞 at this index of the candidate list (Shift + Delete, or a click on its ✕),
+    // redraw without it and say so. False when that candidate is not a 自訂詞.
+    @discardableResult
+    private func removeUserPhrase(candidateAt index: Int, client: IMKTextInput) -> Bool {
+        guard let smart = engine as? SmartZhuyinEngine,
+              let text = smart.removeUserPhrase(candidateAt: index) else { return false }
+        candidateHighlight = nil
+        candidatePage = 0
+        refresh(client)
+        InputController.modeIndicator.flash("已移除自訂詞「\(text)」", near: caretRect(client), for: 1.5)
+        return true
+    }
+
     private func caretRect(_ client: IMKTextInput) -> NSRect {
         var rect = NSRect.zero
         client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
@@ -1236,8 +1252,10 @@ final class InputController: IMKInputController {
             }
             // 智慧注音: tag the rows that are the user's own 自訂詞 (Shift + Delete forgets one).
             var rowHints = hints
+            var deletable = Set<Int>()
             if associations.isEmpty, let smart = engine as? SmartZhuyinEngine {
                 for i in shown.indices where smart.isUserPhrase(candidateAt: start + i) {
+                    deletable.insert(i)
                     if rowHints.count < shown.count {
                         rowHints += [String?](repeating: nil, count: shown.count - rowHints.count)
                     }
@@ -1250,6 +1268,7 @@ final class InputController: IMKInputController {
                                  fontSize: Preferences.candidateFontSize, hints: rowHints,
                                  selected: associations.isEmpty
                                      ? candidateHighlight.map { $0 - candidatePage * size } : nil,
+                                 deletable: deletable,
                                  near: rect)
         }
     }

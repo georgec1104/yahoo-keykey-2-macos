@@ -24,7 +24,12 @@ final class CandidateWindow {
     private let panel: NSPanel
     private let content = NSView()
     private let stack = NSStackView()
-    private let candLabel = NSTextField(labelWithString: "")
+    private let candLabel = ClickableLabel(labelWithString: "")
+    /// Called with the row (0-based, on the page shown) whose ✕ was clicked. Only rows passed as
+    /// `deletable` to `show` carry a ✕.
+    var onDeleteRow: ((Int) -> Void)?
+    // Where each deletable row's ✕ sits in the label's attributed string, for hit-testing a click.
+    private var deleteMarks: [(row: Int, range: NSRange)] = []
     private let divider = NSBox()
     private let footerRow = NSView()
     private let footerArrow = NSTextField(labelWithString: "▼")
@@ -56,6 +61,7 @@ final class CandidateWindow {
         content.layer?.masksToBounds = true
 
         candLabel.maximumNumberOfLines = 0
+        candLabel.onClick = { [weak self] point in self?.handleClick(at: point) }
         // Let the box widen to whichever row is widest (candidate list vs footer): the candidate
         // label hugs its text only weakly, so the equal-width constraints below resolve both rows
         // to the common maximum.
@@ -141,7 +147,9 @@ final class CandidateWindow {
     // `selected`, when non-nil, is the row (0-based, on this page) drawn highlighted: the candidate
     // the Up/Down arrows are on, which Space or Return then picks.
     func show(_ pageCandidates: [String], page: Int, pageCount: Int, fontSize: CGFloat,
-              hints: [String?] = [], selected: Int? = nil, near caret: NSRect) {
+              hints: [String?] = [], selected: Int? = nil, deletable: Set<Int> = [],
+              near caret: NSRect) {
+        deleteMarks = []
         let glyphFont = NSFont.systemFont(ofSize: fontSize)
         let numFont = NSFont.monospacedDigitSystemFont(ofSize: Style.numberSize(fontSize), weight: .regular)
         let chromeFont = NSFont.systemFont(ofSize: Style.chromeSize(fontSize), weight: .medium)
@@ -168,6 +176,14 @@ final class CandidateWindow {
                 out.append(NSAttributedString(
                     string: "  \(hint)",
                     attributes: [.font: hintFont, .foregroundColor: NSColor.tertiaryLabelColor]))
+            }
+            // A clickable ✕ after a row the user may remove (a 自訂詞).
+            if deletable.contains(i) {
+                out.append(NSAttributedString(string: "  ", attributes: [.font: hintFont]))
+                deleteMarks.append((i, NSRange(location: out.length, length: 1)))
+                out.append(NSAttributedString(
+                    string: "✕",
+                    attributes: [.font: hintFont, .foregroundColor: NSColor.secondaryLabelColor]))
             }
             if i == selected {
                 out.addAttribute(.backgroundColor,
@@ -259,9 +275,47 @@ final class CandidateWindow {
         panel.setFrameTopLeftPoint(NSPoint(x: x, y: top))
     }
 
+    // A click in the candidate label: if it landed on a row's ✕, report that row. The label draws
+    // one attributed string, so the ✕ is located by laying the same string out again at the
+    // label's width; the hit area is the ✕ widened a little and as tall as its line.
+    private func handleClick(at point: NSPoint) {
+        guard !deleteMarks.isEmpty, let onDeleteRow else { return }
+        let storage = NSTextStorage(attributedString: candLabel.attributedStringValue)
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: NSSize(width: candLabel.bounds.width,
+                                                     height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 2   // what a label's cell insets its text by
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        layout.ensureLayout(for: container)
+        for mark in deleteMarks {
+            let glyphs = layout.glyphRange(forCharacterRange: mark.range, actualCharacterRange: nil)
+            var hit = layout.boundingRect(forGlyphRange: glyphs, in: container)
+            let line = layout.lineFragmentRect(forGlyphAt: glyphs.location, effectiveRange: nil)
+            hit.origin.y = line.minY
+            hit.size.height = line.height
+            if hit.insetBy(dx: -8, dy: 0).contains(point) {
+                onDeleteRow(mark.row)
+                return
+            }
+        }
+    }
+
     func hide() {
+        deleteMarks = []
         panel.orderOut(nil)
         lastShownPage = nil   // the next show starts a fresh list, not a page turn
+    }
+}
+
+// The candidate label, taking clicks. The input method's process is never the active app, so
+// every click on its panel is a "first mouse" — accepted here, or it would be swallowed. The
+// point handed on is in the label's own flipped coordinates (origin top-left), as text lays out.
+private final class ClickableLabel: NSTextField {
+    var onClick: ((NSPoint) -> Void)?
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) {
+        onClick?(convert(event.locationInWindow, from: nil))
     }
 }
 

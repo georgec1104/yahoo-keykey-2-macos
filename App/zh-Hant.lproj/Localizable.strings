@@ -16,7 +16,7 @@
 "keykey.general.associationTrigger" = "聯想選字鍵";
 "keykey.general.associationTriggerNumber" = "數字鍵";
 "keykey.general.associationTriggerShift" = "Shift + 數字";
-"keykey.general.associationTriggerHint" = "選「Shift + 數字」時，直接按數字鍵會輸入該數字，而不會選取聯想詞，方便在字後接著打數字（例如「這周有7天」）。";
+"keykey.general.associationTriggerHint" = "選「Shift + 數字」時，直接按數字鍵會輸入該數字，而不會選取聯想詞，方便在字後接著打數字（例如「這周有7天」）。注音的數字鍵同時也是注音符號，選「數字鍵」時，若下一個字以數字鍵上的符號開頭，請先按 Esc 關閉聯想選單。";
 "keykey.general.englishSwitchKey" = "中英切換鍵";
 "keykey.general.englishSwitchKeyCapsLock" = "Caps Lock";
 "keykey.general.englishSwitchKeyShift" = "Shift";

@@ -16,7 +16,7 @@
 "keykey.general.associationTrigger" = "联想选字键";
 "keykey.general.associationTriggerNumber" = "数字键";
 "keykey.general.associationTriggerShift" = "Shift + 数字";
-"keykey.general.associationTriggerHint" = "选「Shift + 数字」时，单独按数字键会输入该数字，而不会选取联想词，方便在字后紧接着输入数字（例如「这周有7天」）。";
+"keykey.general.associationTriggerHint" = "选「Shift + 数字」时，单独按数字键会输入该数字，而不会选取联想词，方便在字后紧接着输入数字（例如「这周有7天」）。注音的数字键同时也是注音符号，选「数字键」时，若下一个字以数字键上的符号开头，请先按 Esc 关闭联想菜单。";
 "keykey.general.englishSwitchKey" = "中英切换键";
 "keykey.general.englishSwitchKeyCapsLock" = "Caps Lock";
 "keykey.general.englishSwitchKeyShift" = "Shift";

@@ -306,39 +306,16 @@ final class KeyEventPolicyTests: XCTestCase {
         XCTAssertFalse(AdaptiveCandidateOrder.recordsLearning(enabled: false, secureEventInput: true))
     }
 
-    // MARK: effectiveAssociationTrigger (注音 types with the number row)
+    // MARK: 聯想選字鍵 in 注音
 
-    // In 注音 the digits ARE 注音 keys — ㄅ ㄉ ㄓ ㄚ ㄞ ㄢ and all four tones on 大千 — so a bare
-    // 1–9 must reach the engine rather than pick from the 聯想 suggestions a commit just put up.
-    // Shift+1–9 still picks, the same arrangement issue #52 offers everyone else.
-    func testZhuyinAlwaysNeedsShiftToPickAnAssociation() {
-        XCTAssertEqual(KeyEventPolicy.effectiveAssociationTrigger(configured: .number,
-                                                                  methodTypesWithNumberKeys: true),
-                       .shift)
-        XCTAssertEqual(KeyEventPolicy.effectiveAssociationTrigger(configured: .shift,
-                                                                  methodTypesWithNumberKeys: true),
-                       .shift)
-    }
-
-    // Every other method leaves the user's setting alone.
-    func testOtherMethodsKeepTheConfiguredTrigger() {
-        XCTAssertEqual(KeyEventPolicy.effectiveAssociationTrigger(configured: .number,
-                                                                  methodTypesWithNumberKeys: false),
-                       .number)
-        XCTAssertEqual(KeyEventPolicy.effectiveAssociationTrigger(configured: .shift,
-                                                                  methodTypesWithNumberKeys: false),
-                       .shift)
-    }
-
-    // End to end through the digit lookup the controller actually calls: in 注音 a bare `1` is
-    // not a pick (it types ㄅ), while Shift+`1` is.
-    func testABareDigitIsNotAPickInZhuyinButShiftDigitIs() {
-        let trigger = KeyEventPolicy.effectiveAssociationTrigger(configured: .number,
-                                                                 methodTypesWithNumberKeys: true)
-        XCTAssertNil(KeyEventPolicy.associationSelectionDigit(trigger: trigger, characters: "1",
+    // This fork lets the 聯想選字鍵 setting govern 注音 too (upstream forced Shift there). With
+    // 數字鍵 a bare `1` picks; with Shift + 數字 it does not (it types ㄅ) and Shift+`1` picks.
+    func testAssociationPickFollowsTheConfiguredTrigger() {
+        XCTAssertEqual(KeyEventPolicy.associationSelectionDigit(trigger: .number, characters: "1",
+                                                               modifierFlags: [], keyCode: 18), 1)
+        XCTAssertNil(KeyEventPolicy.associationSelectionDigit(trigger: .shift, characters: "1",
                                                              modifierFlags: [], keyCode: 18))
-        XCTAssertEqual(KeyEventPolicy.associationSelectionDigit(trigger: trigger, characters: "!",
-                                                               modifierFlags: [.shift], keyCode: 18),
-                       1)
+        XCTAssertEqual(KeyEventPolicy.associationSelectionDigit(trigger: .shift, characters: "!",
+                                                               modifierFlags: [.shift], keyCode: 18), 1)
     }
 }

@@ -553,9 +553,10 @@ final class InputController: IMKInputController {
             // a bare digit is NOT a pick, so it falls through, dismisses, and the idle engine
             // lets the app type the number.
             let selectionDigit = KeyEventPolicy.associationSelectionDigit(
-                trigger: KeyEventPolicy.effectiveAssociationTrigger(
-                    configured: Preferences.associationSelectionTrigger,
-                    methodTypesWithNumberKeys: engine is ZhuyinEngine || engine is SmartZhuyinEngine),
+                // The user's 聯想選字鍵 setting governs every method, 注音 included (upstream forced
+                // Shift there, because on 大千 the digits also start a syllable; this fork leaves
+                // that trade-off to the setting).
+                trigger: Preferences.associationSelectionTrigger,
                 characters: event.characters,
                 modifierFlags: event.modifierFlags,
                 keyCode: event.keyCode)

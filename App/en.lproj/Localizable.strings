@@ -16,7 +16,7 @@
 "keykey.general.associationTrigger" = "Associated-phrase selection key";
 "keykey.general.associationTriggerNumber" = "Number key";
 "keykey.general.associationTriggerShift" = "Shift + Number";
-"keykey.general.associationTriggerHint" = "With “Shift + Number”, a plain number key types the digit instead of picking an associated phrase — handy for typing numbers right after a character (e.g. 這周有7天).";
+"keykey.general.associationTriggerHint" = "With “Shift + Number”, a plain number key types the digit instead of picking an associated phrase — handy for typing numbers right after a character (e.g. 這周有7天). In Zhuyin, number keys also type Zhuyin symbols, so with “Number key” press Esc to close the suggestions before typing a character that starts with one.";
 "keykey.general.englishSwitchKey" = "Chinese / English switch key";
 "keykey.general.englishSwitchKeyCapsLock" = "Caps Lock";
 "keykey.general.englishSwitchKeyShift" = "Shift";

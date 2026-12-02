@@ -29,7 +29,7 @@
 "keykey.general.englishSwitchKey" = "중국어/영어 전환 키";
 "keykey.general.englishSwitchKeyCapsLock" = "Caps Lock";
 "keykey.general.englishSwitchKeyShift" = "Shift";
-"keykey.general.englishSwitchKeyHint" = "「Caps Lock」을 선택하면 Caps Lock이 켜져 있는 동안 영어를 입력합니다(소문자, Shift로 대문자). 「Shift」를 선택하면 Shift만 한 번 누를 때마다 중국어와 영어가 전환되고, Caps Lock은 평소처럼 대문자를 입력합니다.";
+"keykey.general.englishSwitchKeyHint" = "「Caps Lock」을 선택하면 Caps Lock이 켜져 있는 동안 영어를 입력합니다(소문자, Shift로 대문자). 「Shift」를 선택하면 Shift만 한 번 누를 때마다 중국어와 영어가 전환되고, 중국어 모드에서는 Caps Lock이 무시됩니다.";
 "keykey.general.codeHint" = "창힐 코드 힌트 표시";
 "keykey.general.codeHintHint" = "후보 옆에 그 글자의 창힐 코드(예: 倉 → 人口竹口)를 표시해 분해를 익히고 확인하는 데 도움이 됩니다.";
 "keykey.general.appearance" = "모양";

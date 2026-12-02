@@ -8,6 +8,30 @@ import KeyKeyEngine
 // of feeding the base letter to the engine (which would turn ⌘C into the radical "c" / 金 and
 // swallow the copy). KeyEventPolicy is the pure decision it consults.
 final class KeyEventPolicyTests: XCTestCase {
+    // MARK: withoutCapsLock (中英切換鍵 = Shift ignores Caps Lock in 中文)
+
+    private func key(_ chars: String, _ flags: NSEvent.ModifierFlags, keyCode: UInt16 = 0) -> NSEvent {
+        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                         windowNumber: 0, context: nil, characters: chars,
+                         charactersIgnoringModifiers: chars, isARepeat: false, keyCode: keyCode)!
+    }
+
+    func testCapsLockIsDroppedAndTheLetterLowercased() {
+        let e = KeyEventPolicy.withoutCapsLock(key("A", [.capsLock]))
+        XCTAssertEqual(e.characters, "a")
+        XCTAssertEqual(e.charactersIgnoringModifiers, "a")
+        XCTAssertFalse(e.modifierFlags.contains(.capsLock))
+        XCTAssertEqual(e.keyCode, 0)
+        // Digits and punctuation are untouched; Shift keeps what it typed.
+        XCTAssertEqual(KeyEventPolicy.withoutCapsLock(key("3", [.capsLock], keyCode: 20)).characters, "3")
+        let shifted = KeyEventPolicy.withoutCapsLock(key("?", [.capsLock, .shift], keyCode: 44))
+        XCTAssertEqual(shifted.characters, "?")
+        XCTAssertTrue(shifted.modifierFlags.contains(.shift))
+        // Without Caps Lock the event is returned as it is.
+        let plain = key("a", [])
+        XCTAssertTrue(KeyEventPolicy.withoutCapsLock(plain) === plain)
+    }
+
     // MARK: ShiftTapDetector (中英切換鍵 = Shift)
 
     func testLoneShiftTapToggles() {

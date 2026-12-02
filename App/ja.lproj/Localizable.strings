@@ -29,7 +29,7 @@
 "keykey.general.englishSwitchKey" = "中国語／英語の切り替えキー";
 "keykey.general.englishSwitchKeyCapsLock" = "Caps Lock";
 "keykey.general.englishSwitchKeyShift" = "Shift";
-"keykey.general.englishSwitchKeyHint" = "「Caps Lock」を選ぶと、Caps Lock がオンの間は英語を入力します（小文字。Shift で大文字）。「Shift」を選ぶと、Shift を単独で押すたびに中国語と英語が切り替わり、Caps Lock は通常どおり大文字を入力します。";
+"keykey.general.englishSwitchKeyHint" = "「Caps Lock」を選ぶと、Caps Lock がオンの間は英語を入力します（小文字。Shift で大文字）。「Shift」を選ぶと、Shift を単独で押すたびに中国語と英語が切り替わり、中国語モードでは Caps Lock は無視されます。";
 "keykey.general.codeHint" = "倉頡コードのヒントを表示";
 "keykey.general.codeHintHint" = "候補の横にその文字の倉頡コード（例：倉 → 人口竹口）を表示し、分解の学習と確認に役立てます。";
 "keykey.general.appearance" = "外観";

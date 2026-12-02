@@ -21,7 +21,7 @@ enum AssociationTrigger: String {
 //   .capsLock — classic Yahoo! KeyKey 1: Caps Lock on is English mode (lowercase letters, Shift
 //               for uppercase, digits and half-width punctuation).
 //   .shift    — Microsoft 新注音 style: tapping Shift alone toggles 中文 / English; Caps Lock is
-//               an ordinary Caps Lock (uppercase English).
+//               ignored in 中文 and an ordinary Caps Lock in English.
 enum EnglishSwitchKey: String {
     case capsLock = "capsLock"
     case shift = "shift"

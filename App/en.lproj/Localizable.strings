@@ -29,7 +29,7 @@
 "keykey.general.englishSwitchKey" = "Chinese / English switch key";
 "keykey.general.englishSwitchKeyCapsLock" = "Caps Lock";
 "keykey.general.englishSwitchKeyShift" = "Shift";
-"keykey.general.englishSwitchKeyHint" = "With “Caps Lock”, Caps Lock on types English (lowercase; Shift for capitals). With “Shift”, tapping Shift alone switches between Chinese and English, and Caps Lock types capitals as usual.";
+"keykey.general.englishSwitchKeyHint" = "With “Caps Lock”, Caps Lock on types English (lowercase; Shift for capitals). With “Shift”, tapping Shift alone switches between Chinese and English, and Caps Lock is ignored while in Chinese.";
 "keykey.general.codeHint" = "Show Cangjie code hint";
 "keykey.general.codeHintHint" = "Show each character's Cangjie code beside the candidate (e.g. 倉 → 人口竹口) to help you learn and verify its decomposition.";
 "keykey.general.appearance" = "Appearance";

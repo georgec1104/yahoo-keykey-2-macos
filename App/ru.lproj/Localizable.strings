@@ -29,7 +29,7 @@
 "keykey.general.englishSwitchKey" = "Клавиша переключения китайский / английский";
 "keykey.general.englishSwitchKeyCapsLock" = "Caps Lock";
 "keykey.general.englishSwitchKeyShift" = "Shift";
-"keykey.general.englishSwitchKeyHint" = "В режиме «Caps Lock» при включённом Caps Lock вводится английский текст (строчные буквы; Shift — заглавные). В режиме «Shift» одиночное нажатие Shift переключает китайский и английский, а Caps Lock, как обычно, вводит заглавные буквы.";
+"keykey.general.englishSwitchKeyHint" = "В режиме «Caps Lock» при включённом Caps Lock вводится английский текст (строчные буквы; Shift — заглавные). В режиме «Shift» одиночное нажатие Shift переключает китайский и английский, а Caps Lock в китайском режиме игнорируется.";
 "keykey.general.codeHint" = "Показывать подсказку с кодом Цанцзе";
 "keykey.general.codeHintHint" = "Показывать рядом с вариантом код Цанцзе каждого иероглифа (например, 倉 → 人口竹口), чтобы запоминать и проверять его разложение.";
 "keykey.general.appearance" = "Оформление";

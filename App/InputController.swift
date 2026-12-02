@@ -442,7 +442,7 @@ final class InputController: IMKInputController {
     }
 
     override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
-        guard let event, let client = sender as? IMKTextInput else { return false }
+        guard var event, let client = sender as? IMKTextInput else { return false }
         if event.type == .flagsChanged {
             let tapped = shiftTap.flagsChanged(keyCode: event.keyCode, modifierFlags: event.modifierFlags,
                                                timestamp: event.timestamp)
@@ -458,15 +458,20 @@ final class InputController: IMKInputController {
         // with Space/Return/arrows from being eaten by the paging/commit branches below.
         if KeyEventPolicy.isSystemShortcut(event.modifierFlags) { return false }
 
-        // 中英切換鍵 = Shift (Microsoft 新注音 style): in English — after a Shift tap, or while
-        // Caps Lock is on, which is an ordinary Caps Lock in this setting — the IME steps aside and
-        // every key goes to the app untouched, exactly as on a plain keyboard. Anything still
-        // composing is finished first so it is not left stranded as marked text.
+        // 中英切換鍵 = Shift (Microsoft 新注音 style): in English — after a Shift tap — the IME
+        // steps aside and every key goes to the app untouched, exactly as on a plain keyboard
+        // (Caps Lock included). Anything still composing is finished first so it is not left
+        // stranded as marked text.
         let switchKey = Preferences.englishSwitchKey
-        if switchKey == .shift,
-           InputController.shiftEnglishMode || event.modifierFlags.contains(.capsLock) {
+        if switchKey == .shift, InputController.shiftEnglishMode {
             finishInProgress(client)
             return false
+        }
+        // In 中文 with that setting, Caps Lock is ignored: Shift alone decides the language. The
+        // key is re-read as if Caps Lock were off — macOS reports the letters upper-cased, which
+        // no input method's key map contains — and everything below sees that event.
+        if switchKey == .shift, event.modifierFlags.contains(.capsLock) {
+            event = KeyEventPolicy.withoutCapsLock(event)
         }
 
         // 臨時英數 (quick English), classic Yahoo! KeyKey style: Shift + a letter (and no other

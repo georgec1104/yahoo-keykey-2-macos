@@ -7,6 +7,24 @@ import KeyKeyEngine
 // explicit list of App/ sources; a separate file would need to be added there too.
 // See InputController.handle(_:client:).
 enum KeyEventPolicy {
+    /// The same key press as if Caps Lock were off: the flag dropped and, when Shift is not held,
+    /// the letters macOS upper-cased put back in lower case. With Shift held the characters are
+    /// left alone (Shift decides them). Returns the event unchanged if it cannot be rebuilt.
+    static func withoutCapsLock(_ event: NSEvent) -> NSEvent {
+        guard event.type == .keyDown, event.modifierFlags.contains(.capsLock) else { return event }
+        let shifted = event.modifierFlags.contains(.shift)
+        let fix: (String?) -> String = { text in
+            let text = text ?? ""
+            return shifted ? text : text.lowercased()
+        }
+        return NSEvent.keyEvent(with: .keyDown, location: event.locationInWindow,
+                                modifierFlags: event.modifierFlags.subtracting(.capsLock),
+                                timestamp: event.timestamp, windowNumber: event.windowNumber,
+                                context: nil, characters: fix(event.characters),
+                                charactersIgnoringModifiers: fix(event.charactersIgnoringModifiers),
+                                isARepeat: event.isARepeat, keyCode: event.keyCode) ?? event
+    }
+
     /// Whether a keyDown carrying these modifiers is an app/system shortcut the IME must not
     /// touch. ⌘ and ⌃ combinations (⌘C copy, ⌘X cut, ⌘V paste, ⌃A line-start, …) belong to the
     /// app: for a ⌘ combination `NSEvent.characters` is the plain base letter, so without this

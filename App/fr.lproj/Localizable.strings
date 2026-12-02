@@ -29,7 +29,7 @@
 "keykey.general.englishSwitchKey" = "Touche de bascule chinois / anglais";
 "keykey.general.englishSwitchKeyCapsLock" = "Verr. Maj";
 "keykey.general.englishSwitchKeyShift" = "Maj";
-"keykey.general.englishSwitchKeyHint" = "Avec « Verr. Maj », son activation permet de saisir en anglais (minuscules ; Maj pour les majuscules). Avec « Maj », un simple appui sur Maj bascule entre chinois et anglais, et Verr. Maj saisit des majuscules comme d’habitude.";
+"keykey.general.englishSwitchKeyHint" = "Avec « Verr. Maj », son activation permet de saisir en anglais (minuscules ; Maj pour les majuscules). Avec « Maj », un simple appui sur Maj bascule entre chinois et anglais, et Verr. Maj est ignoré en mode chinois.";
 "keykey.general.codeHint" = "Afficher le code Cangjie";
 "keykey.general.codeHintHint" = "Affiche le code Cangjie de chaque caractère à côté du candidat (par exemple 倉 → 人口竹口) pour vous aider à apprendre et à vérifier sa décomposition.";
 "keykey.general.appearance" = "Apparence";

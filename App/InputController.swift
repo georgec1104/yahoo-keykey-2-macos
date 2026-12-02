@@ -321,6 +321,11 @@ final class InputController: IMKInputController {
                 L("DragonKit.menu.settings"): #selector(openSettings),
             ]
             for item in items {
+                // The kit gives 設定… the ⌘, key equivalent (right for an app's own menu bar). In
+                // the system input menu a key equivalent is live in EVERY app while this input
+                // method is selected, so ⌘, opened KeyKey's settings instead of the front app's.
+                item.keyEquivalent = ""
+                item.keyEquivalentModifierMask = []
                 guard let action = selectorsByTitle[item.title] else {
                     NSLog("YahooKeyKey: no selector for DragonAppMenu item \"\(item.title)\"; "
                           + "left on the kit's own dispatch and it may not fire")

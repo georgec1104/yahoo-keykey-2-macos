@@ -201,6 +201,14 @@ final class SettingsModel {
         }
     }
 
+    // 中英切換鍵. Stored + observation-tracked for the same reason as `associationTrigger`.
+    var englishSwitchKey: EnglishSwitchKey = Preferences.englishSwitchKey {
+        didSet {
+            guard englishSwitchKey != Preferences.englishSwitchKey else { return }
+            Preferences.englishSwitchKey = englishSwitchKey
+        }
+    }
+
     var minFontSize: Double { Double(Preferences.minFontSize) }
     var maxFontSize: Double { Double(Preferences.maxFontSize) }
 
@@ -211,6 +219,7 @@ final class SettingsModel {
         cangjieVersion = Preferences.cangjieVersion
         zhuyinLayout = Preferences.zhuyinLayout
         associationTrigger = Preferences.associationSelectionTrigger
+        englishSwitchKey = Preferences.englishSwitchKey
         preferencesRevision &+= 1
     }
 }

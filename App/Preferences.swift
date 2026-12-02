@@ -17,6 +17,16 @@ enum AssociationTrigger: String {
     case shift  = "shift"    // Shift+1–9 picks; plain 1–9 types the digit
 }
 
+// Which key switches between 中文 and English (fork addition).
+//   .capsLock — classic Yahoo! KeyKey 1: Caps Lock on is English mode (lowercase letters, Shift
+//               for uppercase, digits and half-width punctuation).
+//   .shift    — Microsoft 新注音 style: tapping Shift alone toggles 中文 / English; Caps Lock is
+//               an ordinary Caps Lock (uppercase English).
+enum EnglishSwitchKey: String {
+    case capsLock = "capsLock"
+    case shift = "shift"
+}
+
 // Which 注音 keyboard the ㄅ半 engine reads keys through — 大千 (the layout printed on Taiwanese
 // keyboards, and the original Yahoo! KeyKey's default), 倚天, or 許氏. Unlike CangjieVersion and
 // AssociationTrigger above, this is NOT a second app-level enum over the same raw values: the
@@ -42,6 +52,7 @@ enum Preferences {
         static let zhuyinLayout = "zhuyinLayout"
         static let zhuyinSmartEnabled = "zhuyinSmartEnabled"
         static let shiftSpaceFullWidthSpaceEnabled = "shiftSpaceFullWidthSpaceEnabled"
+        static let englishSwitchKey = "englishSwitchKey"
     }
 
     static let minFontSize: CGFloat = 14
@@ -65,6 +76,7 @@ enum Preferences {
             Key.zhuyinLayout: ZhuyinLayout.dachen.rawValue,
             Key.zhuyinSmartEnabled: false,
             Key.shiftSpaceFullWidthSpaceEnabled: false,
+            Key.englishSwitchKey: EnglishSwitchKey.capsLock.rawValue,
         ])
     }
 
@@ -113,6 +125,12 @@ enum Preferences {
     static var codeHintEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: Key.codeHintEnabled) }
         set { UserDefaults.standard.set(newValue, forKey: Key.codeHintEnabled) }
+    }
+
+    // Which key switches 中文 / English; unknown/absent falls back to Caps Lock.
+    static var englishSwitchKey: EnglishSwitchKey {
+        get { EnglishSwitchKey(rawValue: UserDefaults.standard.string(forKey: Key.englishSwitchKey) ?? "") ?? .capsLock }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: Key.englishSwitchKey) }
     }
 
     // Which key selects an associated phrase; unknown/absent falls back to plain number keys.

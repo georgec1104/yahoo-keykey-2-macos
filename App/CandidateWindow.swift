@@ -264,3 +264,60 @@ final class CandidateWindow {
         lastShownPage = nil   // the next show starts a fresh list, not a page turn
     }
 }
+
+// A small 中 / 英 badge flashed beside the caret when a Shift tap switches language (中英切換鍵 =
+// Shift). It takes no input and removes itself after a moment.
+final class ModeIndicator {
+    private let panel: NSPanel
+    private let label = NSTextField(labelWithString: "")
+    private var hideWork: DispatchWorkItem?
+
+    init() {
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 34, height: 34),
+                        styleMask: [.borderless, .nonactivatingPanel],
+                        backing: .buffered, defer: false)
+        panel.level = NSWindow.Level(Int(CGWindowLevelForKey(.popUpMenuWindow)))
+        panel.hasShadow = true
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.ignoresMouseEvents = true
+
+        let box = NSView(frame: panel.contentRect(forFrameRect: panel.frame))
+        box.wantsLayer = true
+        box.layer?.cornerRadius = 8
+        box.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.78).cgColor
+        label.font = .systemFont(ofSize: 18, weight: .medium)
+        label.textColor = .white
+        label.alignment = .center
+        label.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: box.centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: box.centerYAnchor),
+        ])
+        panel.contentView = box
+    }
+
+    func flash(_ text: String, near caret: NSRect, for duration: TimeInterval = 0.9) {
+        label.stringValue = text
+        let size = panel.frame.size
+        let screen = NSScreen.screens.first { $0.frame.intersects(caret) }
+            ?? NSScreen.main ?? NSScreen.screens.first
+        let vf = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+        // Some clients report an empty (0,0) caret rect: fall back to screen centre.
+        let anchor = (caret.width == 0 && caret.height == 0)
+            ? NSRect(x: vf.midX, y: vf.midY, width: 1, height: 16) : caret
+        var x = anchor.minX
+        var top = anchor.minY - 4
+        if top - size.height < vf.minY { top = anchor.maxY + 4 + size.height }
+        x = min(max(x, vf.minX), vf.maxX - size.width)
+        top = min(top, vf.maxY)
+        panel.setFrameTopLeftPoint(NSPoint(x: x, y: top))
+        panel.orderFrontRegardless()
+
+        hideWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.panel.orderOut(nil) }
+        hideWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: work)
+    }
+}

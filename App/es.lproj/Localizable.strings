@@ -17,6 +17,10 @@
 "keykey.general.associationTriggerNumber" = "Tecla numérica";
 "keykey.general.associationTriggerShift" = "Mayús + número";
 "keykey.general.associationTriggerHint" = "Con «Mayús + número», una tecla numérica sola escribe el dígito en lugar de elegir una frase asociada, lo que resulta práctico para escribir números justo después de un carácter (por ejemplo, 這周有7天).";
+"keykey.general.englishSwitchKey" = "Tecla para cambiar entre chino e inglés";
+"keykey.general.englishSwitchKeyCapsLock" = "Bloq Mayús";
+"keykey.general.englishSwitchKeyShift" = "Mayús";
+"keykey.general.englishSwitchKeyHint" = "Con «Bloq Mayús», al activarlo se escribe en inglés (minúsculas; Mayús para mayúsculas). Con «Mayús», pulsar Mayús sola cambia entre chino e inglés, y Bloq Mayús escribe mayúsculas como siempre.";
 "keykey.general.codeHint" = "Mostrar el código Cangjie";
 "keykey.general.codeHintHint" = "Muestra el código Cangjie de cada carácter junto al candidato (por ejemplo, 倉 → 人口竹口) para ayudarte a aprender y comprobar su descomposición.";
 "keykey.general.appearance" = "Apariencia";

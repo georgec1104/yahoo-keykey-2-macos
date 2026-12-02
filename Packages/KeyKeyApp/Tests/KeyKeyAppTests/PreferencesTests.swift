@@ -14,7 +14,8 @@ final class PreferencesTests: XCTestCase {
                     "outputSimplifiedEnabled", "cangjieVersion", "associationContinuationOnly",
                     "codeHintEnabled", "associationSelectionTrigger", "strokeConfirmationEnabled",
                     "adaptiveCandidateOrderEnabled", "zhuyinLayout", "zhuyinSmartEnabled",
-                    "shiftSpaceFullWidthSpaceEnabled", "completionsEnabled"] {
+                    "shiftSpaceFullWidthSpaceEnabled", "completionsEnabled",
+                    "englishSwitchKey"] {
             defaults.removeObject(forKey: key)
         }
         super.tearDown()
@@ -151,6 +152,16 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(Preferences.cangjieVersion, .v5)
     }
 
+    // MARK: englishSwitchKey
+
+    func testEnglishSwitchKeyDefaultsToCapsLockAndRoundTrips() {
+        XCTAssertEqual(Preferences.englishSwitchKey, .capsLock)
+        Preferences.englishSwitchKey = .shift
+        XCTAssertEqual(Preferences.englishSwitchKey, .shift)
+        defaults.set("zzz", forKey: "englishSwitchKey")   // not a valid case
+        XCTAssertEqual(Preferences.englishSwitchKey, .capsLock)
+    }
+
     // MARK: associationSelectionTrigger
 
     func testAssociationTriggerRoundTrip() {
@@ -194,7 +205,8 @@ final class PreferencesTests: XCTestCase {
                     "outputSimplifiedEnabled", "cangjieVersion", "associationContinuationOnly",
                     "codeHintEnabled", "associationSelectionTrigger", "strokeConfirmationEnabled",
                     "adaptiveCandidateOrderEnabled", "zhuyinLayout", "zhuyinSmartEnabled",
-                    "shiftSpaceFullWidthSpaceEnabled", "completionsEnabled"] {
+                    "shiftSpaceFullWidthSpaceEnabled", "completionsEnabled",
+                    "englishSwitchKey"] {
             defaults.removeObject(forKey: key)
         }
         Preferences.registerDefaults()

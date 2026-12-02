@@ -8,6 +8,39 @@ import KeyKeyEngine
 // of feeding the base letter to the engine (which would turn ⌘C into the radical "c" / 金 and
 // swallow the copy). KeyEventPolicy is the pure decision it consults.
 final class KeyEventPolicyTests: XCTestCase {
+    // MARK: ShiftTapDetector (中英切換鍵 = Shift)
+
+    func testLoneShiftTapToggles() {
+        var d = ShiftTapDetector()
+        XCTAssertFalse(d.flagsChanged(keyCode: 56, modifierFlags: [.shift], timestamp: 10.0))
+        XCTAssertTrue(d.flagsChanged(keyCode: 56, modifierFlags: [], timestamp: 10.1))
+        // Right Shift, with Caps Lock on: Caps Lock's state does not matter.
+        XCTAssertFalse(d.flagsChanged(keyCode: 60, modifierFlags: [.shift, .capsLock], timestamp: 11.0))
+        XCTAssertTrue(d.flagsChanged(keyCode: 60, modifierFlags: [.capsLock], timestamp: 11.2))
+    }
+
+    func testShiftUsedAsAModifierIsNotATap() {
+        var d = ShiftTapDetector()
+        XCTAssertFalse(d.flagsChanged(keyCode: 56, modifierFlags: [.shift], timestamp: 10.0))
+        d.keyDown()                                                    // Shift + A
+        XCTAssertFalse(d.flagsChanged(keyCode: 56, modifierFlags: [], timestamp: 10.1))
+    }
+
+    func testLongHoldAndOtherModifiersAreNotATap() {
+        var d = ShiftTapDetector()
+        XCTAssertFalse(d.flagsChanged(keyCode: 56, modifierFlags: [.shift], timestamp: 10.0))
+        XCTAssertFalse(d.flagsChanged(keyCode: 56, modifierFlags: [], timestamp: 11.0))   // held 1 s
+        // ⌘⇧: Shift goes down while ⌘ is held.
+        XCTAssertFalse(d.flagsChanged(keyCode: 56, modifierFlags: [.shift, .command], timestamp: 12.0))
+        XCTAssertFalse(d.flagsChanged(keyCode: 56, modifierFlags: [.command], timestamp: 12.1))
+        // ⇧ then ⌘ pressed before Shift is released.
+        XCTAssertFalse(d.flagsChanged(keyCode: 56, modifierFlags: [.shift], timestamp: 13.0))
+        XCTAssertFalse(d.flagsChanged(keyCode: 55, modifierFlags: [.shift, .command], timestamp: 13.1))
+        XCTAssertFalse(d.flagsChanged(keyCode: 56, modifierFlags: [.command], timestamp: 13.2))
+        // A release with no press seen.
+        XCTAssertFalse(d.flagsChanged(keyCode: 56, modifierFlags: [], timestamp: 14.0))
+    }
+
     func testCommandCombinationsAreSystemShortcuts() {
         XCTAssertTrue(KeyEventPolicy.isSystemShortcut([.command]))                 // ⌘C / ⌘X / ⌘V
         XCTAssertTrue(KeyEventPolicy.isSystemShortcut([.command, .shift]))         // ⌘⇧S

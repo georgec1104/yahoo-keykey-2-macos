@@ -295,3 +295,32 @@ enum AdaptiveCandidateOrder {
         return [CandidateUsage(list: .association(trigger: trigger), candidate: phrase)]
     }
 }
+
+/// Recognises a lone tap of Shift — the 中文 / English toggle when 中英切換鍵 is Shift.
+///
+/// A tap is Shift going down with no other modifier held, then coming back up with no key typed
+/// in between and within `maxDuration`. Shift held to type a capital or a symbol is not a tap
+/// (a key came between), nor is ⌘⇧ / ⌃⇧ / ⌥⇧, nor a long hold (typically a Shift-click or a
+/// Shift-drag, whose mouse events an input method never sees). Caps Lock's state is ignored.
+struct ShiftTapDetector {
+    static let maxDuration: TimeInterval = 0.5
+    private static let shiftKeyCodes: Set<UInt16> = [56, 60]   // left, right
+    private var pressedAt: TimeInterval?
+
+    /// Feed every flagsChanged event. Returns true when this event completes a tap.
+    mutating func flagsChanged(keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags,
+                               timestamp: TimeInterval) -> Bool {
+        let held = modifierFlags.intersection([.shift, .control, .option, .command])
+        guard Self.shiftKeyCodes.contains(keyCode) else { pressedAt = nil; return false }
+        if held == [.shift] {
+            pressedAt = timestamp
+            return false
+        }
+        defer { pressedAt = nil }
+        guard held.isEmpty, let pressedAt else { return false }
+        return timestamp - pressedAt <= Self.maxDuration
+    }
+
+    /// Any key typed while Shift is down means Shift was a modifier, not a tap.
+    mutating func keyDown() { pressedAt = nil }
+}

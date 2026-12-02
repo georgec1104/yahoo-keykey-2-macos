@@ -30,6 +30,12 @@ final class InputController: IMKInputController {
     // Whether this controller holds a reference on the shared 智慧注音 index (see syncSmartIndexHold).
     private var holdsSmartIndex = false
     private let candidateWindow = CandidateWindow()
+    // 中英切換鍵 = Shift: whether a Shift tap has put the IME in English. Shared by every
+    // controller (one per client app), so the mode follows the user from app to app the way
+    // Caps Lock does, and the single indicator always tells the truth.
+    private static var shiftEnglishMode = false
+    private static let modeIndicator = ModeIndicator()
+    private var shiftTap = ShiftTapDetector()
     // Current candidate page (9 per page) for the active composition; reused for association paging.
     private var candidatePage = 0
     // 智慧注音: the candidate the Up/Down arrows are on (an index into all candidates, not the page),
@@ -184,7 +190,9 @@ final class InputController: IMKInputController {
     }
 
     override func recognizedEvents(_ sender: Any!) -> Int {
-        Int(NSEvent.EventTypeMask.keyDown.rawValue)
+        // flagsChanged as well as keyDown: a lone Shift tap is the 中文 / English toggle when
+        // 中英切換鍵 is Shift, and a modifier on its own never produces a keyDown.
+        Int(NSEvent.EventTypeMask.keyDown.union(.flagsChanged).rawValue)
     }
 
     // IMK input-menu (the menu shown in the input-method menu-bar item), organized to the
@@ -414,13 +422,32 @@ final class InputController: IMKInputController {
     }
 
     override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
-        guard let event, event.type == .keyDown, let client = sender as? IMKTextInput else { return false }
+        guard let event, let client = sender as? IMKTextInput else { return false }
+        if event.type == .flagsChanged {
+            let tapped = shiftTap.flagsChanged(keyCode: event.keyCode, modifierFlags: event.modifierFlags,
+                                               timestamp: event.timestamp)
+            if tapped, Preferences.englishSwitchKey == .shift { toggleShiftEnglishMode(client) }
+            return false   // a modifier change is never consumed
+        }
+        guard event.type == .keyDown else { return false }
+        shiftTap.keyDown()
 
         // ⌘/⌃ combinations (⌘C copy, ⌘X cut, ⌘V paste, ⌃A …) are app/system shortcuts, never IME
         // input, so hand them straight back to the app. Without this the engine would treat ⌘C's
         // base letter "c" as the radical 金 and swallow the copy (issue #56); it also stops ⌘/⌃
         // with Space/Return/arrows from being eaten by the paging/commit branches below.
         if KeyEventPolicy.isSystemShortcut(event.modifierFlags) { return false }
+
+        // 中英切換鍵 = Shift (Microsoft 新注音 style): in English — after a Shift tap, or while
+        // Caps Lock is on, which is an ordinary Caps Lock in this setting — the IME steps aside and
+        // every key goes to the app untouched, exactly as on a plain keyboard. Anything still
+        // composing is finished first so it is not left stranded as marked text.
+        let switchKey = Preferences.englishSwitchKey
+        if switchKey == .shift,
+           InputController.shiftEnglishMode || event.modifierFlags.contains(.capsLock) {
+            finishInProgress(client)
+            return false
+        }
 
         // 臨時英數 (quick English), classic Yahoo! KeyKey style: Shift + a letter (and no other
         // modifier) emits that English letter directly. Case follows CAPS LOCK, not Shift — Shift
@@ -448,7 +475,8 @@ final class InputController: IMKInputController {
         // uppercase); digits type digits instead of 注音; punctuation and Shift + punctuation type
         // the half-width ASCII symbol (. , ? ! : ; " …) regardless of the full-width option.
         // Only printable ASCII is taken; Space, Return, arrows, Delete etc. fall through.
-        if event.modifierFlags.contains(.capsLock),
+        // Only when 中英切換鍵 is Caps Lock; with Shift, Caps Lock was handled above.
+        if switchKey == .capsLock, event.modifierFlags.contains(.capsLock),
            event.modifierFlags.intersection([.control, .option, .command]).isEmpty,
            let text = capsLockEnglishText(for: event) {
             if !engine.composingText.isEmpty {
@@ -975,6 +1003,27 @@ final class InputController: IMKInputController {
     // the user can see — page 2's first, not page 1's — the same one Return commits. Used by the
     // Shift shortcuts (臨時英數, 全形空白), which commit before inserting. 拼音 is left alone: its
     // commit is the whole phrase, and selecting would override the cursor node's own choice.
+    // Commit whatever is composing (the first candidate of the page on screen, as Return does) or
+    // dismiss an open 聯想 page — what every "this key is English" branch does before typing.
+    private func finishInProgress(_ client: IMKTextInput) {
+        if !engine.composingText.isEmpty {
+            selectFirstCandidateOnScreen()
+            _ = commitCurrent(to: client)
+        } else if !associations.isEmpty {
+            clearAssociations()
+        }
+    }
+
+    // A lone Shift tap with 中英切換鍵 = Shift: flip 中文 / English and say which one is now
+    // active, next to the caret, since nothing else on screen shows it.
+    private func toggleShiftEnglishMode(_ client: IMKTextInput) {
+        finishInProgress(client)
+        InputController.shiftEnglishMode.toggle()
+        var rect = NSRect.zero
+        client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
+        InputController.modeIndicator.flash(InputController.shiftEnglishMode ? "英" : "中", near: rect)
+    }
+
     // The half-width English text a key types in Caps Lock English mode, or nil when the key is
     // not a single printable ASCII character (Space, Return, Tab, arrows, Delete, F-keys, ...).
     // Letters are lowercased (unshifted; Shift + letter is handled by 臨時英數), and everything

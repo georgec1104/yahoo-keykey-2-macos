@@ -44,6 +44,11 @@ private struct GeneralPaneView: View {
                     Text(L("keykey.general.associationTriggerShift")).tag(AssociationTrigger.shift)
                 }
                 .dragonAnnotation(LocalizedStringKey(L("keykey.general.associationTriggerHint")))
+                Picker(L("keykey.general.englishSwitchKey"), selection: $model.englishSwitchKey) {
+                    Text(L("keykey.general.englishSwitchKeyCapsLock")).tag(EnglishSwitchKey.capsLock)
+                    Text(L("keykey.general.englishSwitchKeyShift")).tag(EnglishSwitchKey.shift)
+                }
+                .dragonAnnotation(LocalizedStringKey(L("keykey.general.englishSwitchKeyHint")))
                 Toggle(L("keykey.general.codeHint"), isOn: $model.codeHint)
                     .dragonAnnotation(LocalizedStringKey(L("keykey.general.codeHintHint")))
             }

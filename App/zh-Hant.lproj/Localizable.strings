@@ -17,6 +17,10 @@
 "keykey.general.associationTriggerNumber" = "數字鍵";
 "keykey.general.associationTriggerShift" = "Shift + 數字";
 "keykey.general.associationTriggerHint" = "選「Shift + 數字」時，直接按數字鍵會輸入該數字，而不會選取聯想詞，方便在字後接著打數字（例如「這周有7天」）。";
+"keykey.general.englishSwitchKey" = "中英切換鍵";
+"keykey.general.englishSwitchKeyCapsLock" = "Caps Lock";
+"keykey.general.englishSwitchKeyShift" = "Shift";
+"keykey.general.englishSwitchKeyHint" = "選「Caps Lock」時，開啟 Caps Lock 即輸入英文（小寫，按住 Shift 為大寫）。選「Shift」時，單按一下 Shift 即可切換中文與英文，Caps Lock 則照常輸入大寫。";
 "keykey.general.codeHint" = "反查提示";
 "keykey.general.codeHintHint" = "在候選字旁顯示該字的倉頡拆碼（例：倉 → 人口竹口），方便學習與核對。";
 "keykey.general.appearance" = "外觀";

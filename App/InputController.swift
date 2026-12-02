@@ -443,6 +443,35 @@ final class InputController: IMKInputController {
             return true
         }
 
+        // Caps Lock = English mode, classic Yahoo! KeyKey 1 style: with Caps Lock on the IME acts
+        // like a plain US keyboard. Letters type LOWERCASE (Shift + letter, handled above, gives
+        // uppercase); digits type digits instead of 注音; punctuation and Shift + punctuation type
+        // the half-width ASCII symbol (. , ? ! : ; " …) regardless of the full-width option.
+        // Only printable ASCII is taken; Space, Return, arrows, Delete etc. fall through.
+        if event.modifierFlags.contains(.capsLock),
+           event.modifierFlags.intersection([.control, .option, .command]).isEmpty,
+           let text = capsLockEnglishText(for: event) {
+            if !engine.composingText.isEmpty {
+                selectFirstCandidateOnScreen()
+                _ = commitCurrent(to: client)
+            } else if !associations.isEmpty {
+                clearAssociations()
+            }
+            client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+            return true
+        }
+
+        // Standalone 聲調符號, classic Yahoo! KeyKey 1 style: in 注音 with nothing being composed
+        // (and no 聯想 window up, where digits pick), a tone key types its mark — on 大千 6 → ˊ,
+        // 3 → ˇ, 4 → ˋ, 7 → ˙ — instead of passing the bare digit to the app.
+        if !event.modifierFlags.contains(.capsLock),
+           event.modifierFlags.intersection([.shift, .control, .option, .command]).isEmpty,
+           engine.composingText.isEmpty, associations.isEmpty,
+           let mark = standaloneToneMark(for: event) {
+            client.insertText(mark, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+            return true
+        }
+
         // 全形空白 (issue #135): with the option on, Shift + Space types a full-width space (　) in
         // every input method. It runs before the association, candidate and 拼音 branches, where
         // Space pages or commits, and finishes anything in progress exactly as 臨時英數 above does:
@@ -946,6 +975,28 @@ final class InputController: IMKInputController {
     // the user can see — page 2's first, not page 1's — the same one Return commits. Used by the
     // Shift shortcuts (臨時英數, 全形空白), which commit before inserting. 拼音 is left alone: its
     // commit is the whole phrase, and selecting would override the cursor node's own choice.
+    // The half-width English text a key types in Caps Lock English mode, or nil when the key is
+    // not a single printable ASCII character (Space, Return, Tab, arrows, Delete, F-keys, ...).
+    // Letters are lowercased (unshifted; Shift + letter is handled by 臨時英數), and everything
+    // else uses the Shift-aware characters macOS reports, so Shift + / gives "?" and 1 gives "1".
+    private func capsLockEnglishText(for event: NSEvent) -> String? {
+        guard let chars = event.characters, chars.count == 1, let ch = chars.first,
+              let ascii = ch.asciiValue, (0x21...0x7E).contains(ascii) else { return nil }
+        return ch.isLetter ? chars.lowercased() : chars
+    }
+
+    // The tone mark (ˊ ˇ ˋ ˙) this key types in the active 注音 layout, or nil when the key is not
+    // a tone key or the method is not 注音. Never on 許氏: its tone keys are the letters d f j s,
+    // which start a syllable (ㄉ ㄈ ㄐ ㄙ) when nothing is composing.
+    private func standaloneToneMark(for event: NSEvent) -> String? {
+        guard engine is ZhuyinEngine || engine is SmartZhuyinEngine,
+              Preferences.zhuyinLayout != .hsu,
+              let chars = event.characters, chars.count == 1, let key = chars.first,
+              let symbol = ZhuyinKeyboardLayout.layout(for: Preferences.zhuyinLayout).symbol(for: key),
+              ZhuyinSyllable.Tone.tone(forMark: symbol) != nil else { return nil }
+        return String(symbol)
+    }
+
     private func selectFirstCandidateOnScreen() {
         guard !(engine is PhraseComposingEngine), !engine.candidates.isEmpty else { return }
         engine.selectCandidate(candidatePage * InputController.pageSize)

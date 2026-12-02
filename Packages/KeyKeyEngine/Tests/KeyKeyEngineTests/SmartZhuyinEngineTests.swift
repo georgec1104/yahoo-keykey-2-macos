@@ -23,6 +23,93 @@ final class SmartZhuyinEngineTests: XCTestCase {
         for key in keys { _ = e.handleKey(key) }
     }
 
+    // MARK: 自訂詞 (Shift + ←/→ marks, Return teaches)
+
+    private func engine(phrases: UserPhraseStore) -> SmartZhuyinEngine {
+        SmartZhuyinEngine(index: TonelessLanguageModelIndex(text: lm, keepTones: true), layout: .hsu,
+                          userPhrases: phrases)
+    }
+
+    func testMarkingFromTheEndGrowsLeftOneCharacterAtATime() {
+        let e = engine(phrases: UserPhraseStore())
+        type("nefhwfcj", into: e)                  // 你好是
+        XCTAssertEqual(e.composingText, "你好是")
+        XCTAssertNil(e.markedRange)
+        XCTAssertTrue(e.extendMarkLeft())
+        XCTAssertEqual(e.markedText, "是")
+        XCTAssertFalse(e.canAddMarkedPhrase, "one character is not a phrase")
+        XCTAssertTrue(e.extendMarkLeft())
+        XCTAssertEqual(e.markedText, "好是")
+        XCTAssertTrue(e.canAddMarkedPhrase)
+        XCTAssertTrue(e.candidates.isEmpty, "no picking while a stretch is marked")
+        XCTAssertEqual(e.segments, [ComposingSegment(text: "你", isCursor: false),
+                                    ComposingSegment(text: "好是", isCursor: true)])
+        XCTAssertTrue(e.extendMarkRight())         // shrink back
+        XCTAssertEqual(e.markedText, "是")
+        e.clearMark()
+        XCTAssertNil(e.markedRange)
+        XCTAssertEqual(e.composingText, "你好是")
+    }
+
+    func testATaughtPhraseIsWhatItsReadingProducesFromThenOn() {
+        let store = UserPhraseStore()
+        let e = engine(phrases: store)
+        type("nefhwf", into: e)
+        XCTAssertEqual(e.composingText, "你好")
+        XCTAssertTrue(e.moveCursorLeft())          // onto 你
+        guard let pick = e.candidates.firstIndex(of: "妳") else { return XCTFail("妳 not offered") }
+        e.selectCandidate(pick)
+        XCTAssertEqual(e.composingText, "妳好")
+        XCTAssertTrue(e.extendMarkRight())         // from 妳 over 好
+        XCTAssertEqual(e.markedText, "妳好")
+        XCTAssertEqual(e.addMarkedPhrase(), "妳好")
+        XCTAssertNil(e.markedRange)
+        XCTAssertEqual(e.commit(), "妳好")
+        XCTAssertEqual(store.phrases(forKey: "ㄋㄧˇ-ㄏㄠˇ"), ["妳好"])
+
+        let again = engine(phrases: store)
+        type("nefhwfcj", into: again)
+        XCTAssertEqual(again.composingText, "妳好是")
+        // Even over a model word the user has picked many times before.
+        let habit = SmartZhuyinEngine(index: TonelessLanguageModelIndex(text: lm, keepTones: true),
+                                      layout: .hsu, userPhrases: store,
+                                      usageCount: { _, value in value == "你好" ? 9 : 0 })
+        type("nefhwf", into: habit)
+        XCTAssertEqual(habit.composingText, "妳好")
+    }
+
+    func testAPhraseLongerThanAnyModelWordIsStillWalked() {
+        let store = UserPhraseStore()
+        XCTAssertTrue(store.add(readings: ["ㄕˋ", "ㄋㄧˇ", "ㄏㄠˇ"], value: "事妳好"))
+        let e = engine(phrases: store)
+        type("cjnefhwf", into: e)
+        XCTAssertEqual(e.composingText, "事妳好")
+    }
+
+    func testUserPhraseStoreRoundTripsThroughItsFile() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("keykey-user-phrases-\(UUID().uuidString).txt")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = UserPhraseStore(fileURL: url)
+        XCTAssertFalse(store.add(readings: ["ㄋㄧˇ"], value: "你"), "too short")
+        XCTAssertFalse(store.add(readings: ["ㄋㄧˇ", "ㄏㄠˇ"], value: "你"), "one character per syllable")
+        XCTAssertTrue(store.add(readings: ["ㄋㄧˇ", "ㄏㄠˇ"], value: "你好"))
+        XCTAssertTrue(store.add(readings: ["ㄋㄧˇ", "ㄏㄠˇ"], value: "妳好"))
+        XCTAssertTrue(store.add(readings: ["ㄋㄧˇ", "ㄏㄠˇ"], value: "你好"))   // again: moves to the front
+        XCTAssertEqual(store.phrases(forKey: "ㄋㄧˇ-ㄏㄠˇ"), ["你好", "妳好"])
+
+        let reread = UserPhraseStore(fileURL: url)
+        XCTAssertEqual(reread.phrases(forKey: "ㄋㄧˇ-ㄏㄠˇ"), ["你好", "妳好"])
+        XCTAssertEqual(reread.maxSpanLength, 2)
+
+        // A hand edit — one line deleted — is picked up.
+        try "ㄋㄧˇ-ㄏㄠˇ 妳好\n".write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(5)],
+                                              ofItemAtPath: url.path)
+        reread.reloadIfChanged()
+        XCTAssertEqual(reread.phrases(forKey: "ㄋㄧˇ-ㄏㄠˇ"), ["妳好"])
+    }
+
     func testASentenceIsChosenWithoutPickingAnyCharacter() {
         let e = engine()
         type("nefhwf", into: e)                    // ㄋㄧˇ ㄏㄠˇ on 許氏

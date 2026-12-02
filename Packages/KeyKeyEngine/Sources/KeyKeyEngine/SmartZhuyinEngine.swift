@@ -33,7 +33,7 @@ public final class SmartZhuyinEngine {
 
     private let layout: ZhuyinKeyboardLayout
     private let index: TonelessLanguageModelIndex
-    private let walker: Walker
+    private let userPhrases: UserPhraseStore?
     private let userRank: (Character) -> Double
     private let usageCount: (CandidateListKey, String) -> Int
 
@@ -49,14 +49,18 @@ public final class SmartZhuyinEngine {
     // True while the last finished syllable is the one just completed, with nothing typed since.
     // Only that one is taken back into 注音 by Backspace; the ones before it are deleted whole.
     private var freshTail = false
+    // 自訂詞 marking (Shift + ←/→): the syllable the mark started on. The mark runs from here to
+    // the cursor, whichever side it is on. Nil when nothing is marked.
+    private var markAnchor: Int?
 
     /// `index` must be built with `keepTones: true`: its keys are full readings (ㄋㄧˇ-ㄏㄠˇ).
     public init(index: TonelessLanguageModelIndex, layout: ZhuyinKeyboardLayout,
+                userPhrases: UserPhraseStore? = nil,
                 userRank: @escaping (Character) -> Double = { _ in 0 },
                 usageCount: @escaping (CandidateListKey, String) -> Int = { _, _ in 0 }) {
         self.layout = layout
         self.index = index
-        self.walker = Walker(index: index)
+        self.userPhrases = userPhrases
         self.userRank = userRank
         self.usageCount = usageCount
     }
@@ -66,6 +70,7 @@ public final class SmartZhuyinEngine {
     @discardableResult
     public func handleKey(_ key: Character) -> Bool {
         guard let next = layout.combine(key, into: current) else { return false }
+        markAnchor = nil
         browsing = false
         freshTail = false
         // A syllable past the cap is refused, but the key is still ours: it must not leak to the app.
@@ -84,6 +89,7 @@ public final class SmartZhuyinEngine {
     @discardableResult
     public func applyFirstTone() -> Bool {
         guard !current.isComplete, current.applyFirstTone() else { return false }
+        markAnchor = nil
         browsing = false
         if finished.count >= Self.maxComposingSyllables { current.clear(); return true }
         endSyllableIfComplete()
@@ -95,6 +101,7 @@ public final class SmartZhuyinEngine {
     /// Backspace deletes the whole character — walking back through each one's 注音 would take
     /// several keys apiece for something already settled.
     public func backspace() {
+        markAnchor = nil
         browsing = false
         if current.isEmpty {
             guard let last = finished.popLast() else { return }
@@ -109,8 +116,9 @@ public final class SmartZhuyinEngine {
 
     // MARK: Cursor + candidates
 
-    /// Candidates for the syllable under the cursor (empty if there is none).
-    public var candidates: [String] { picks.map(\.value) }
+    /// Candidates for the syllable under the cursor (empty if there is none, and while a stretch
+    /// is marked for 自訂詞 — the keys then address the mark, not a pick).
+    public var candidates: [String] { markAnchor == nil ? picks.map(\.value) : [] }
 
     /// The 注音 reading of the syllable under the cursor, or nil.
     public var cursorReading: String? {
@@ -120,7 +128,7 @@ public final class SmartZhuyinEngine {
 
     public func selectCandidate(_ index: Int) {
         let all = picks
-        guard index >= 0, index < all.count else { return }
+        guard markAnchor == nil, index >= 0, index < all.count else { return }
         let pick = all[index]
         // The new stretch replaces any earlier pin it overlaps.
         overrides.removeAll { $0.range.overlaps(pick.range) }
@@ -132,6 +140,7 @@ public final class SmartZhuyinEngine {
 
     @discardableResult
     public func moveCursorLeft() -> Bool {
+        markAnchor = nil
         guard cursor > 0 else { return false }
         cursor -= 1
         browsing = true
@@ -141,11 +150,90 @@ public final class SmartZhuyinEngine {
 
     @discardableResult
     public func moveCursorRight() -> Bool {
+        markAnchor = nil
         guard cursor < finished.count - 1 else { return false }
         cursor += 1
         browsing = true
         cachedPicks = nil
         return true
+    }
+
+    // MARK: 自訂詞 marking
+
+    /// Shift + ← : start a mark, or move its free end one character left. Typing at the end of
+    /// the sentence, the first press marks the last character; after the cursor has been moved
+    /// back onto a character (already highlighted), it marks that one and the one before it.
+    /// False when there is nothing to mark.
+    @discardableResult
+    public func extendMarkLeft() -> Bool { extendMark(by: -1) }
+
+    /// Shift + → : the same, to the right.
+    @discardableResult
+    public func extendMarkRight() -> Bool { extendMark(by: 1) }
+
+    private func extendMark(by step: Int) -> Bool {
+        guard !finished.isEmpty, current.isEmpty else { return false }
+        if markAnchor == nil {
+            markAnchor = cursor
+            if browsing { cursor = min(max(0, cursor + step), finished.count - 1) }
+        } else {
+            cursor = min(max(0, cursor + step), finished.count - 1)
+        }
+        browsing = true
+        cachedPicks = nil
+        return true
+    }
+
+    /// The marked syllables, or nil when nothing is marked.
+    public var markedRange: Range<Int>? {
+        guard let anchor = markAnchor else { return nil }
+        return min(anchor, cursor)..<(max(anchor, cursor) + 1)
+    }
+
+    /// The characters under the mark, as shown.
+    public var markedText: String? {
+        guard let range = markedRange, let chars = syllableCharacters else { return nil }
+        return String(chars[range])
+    }
+
+    /// Whether Return would teach the marked stretch: long enough, not too long.
+    public var canAddMarkedPhrase: Bool {
+        guard let range = markedRange, syllableCharacters != nil else { return false }
+        return (UserPhraseStore.minLength...UserPhraseStore.maxLength).contains(range.count)
+    }
+
+    /// Drop the mark and go back to typing at the end of the sentence.
+    public func clearMark() {
+        guard markAnchor != nil else { return }
+        markAnchor = nil
+        browsing = false
+        cursor = Int.max
+        rewalk()
+    }
+
+    /// Teach the marked stretch as a 自訂詞 and drop the mark. Returns the phrase, or nil when the
+    /// mark is not a valid phrase or there is no store (the mark is then left as it is).
+    @discardableResult
+    public func addMarkedPhrase() -> String? {
+        guard canAddMarkedPhrase, let range = markedRange, let text = markedText, let userPhrases,
+              userPhrases.add(readings: Array(finishedReadings[range]), value: text) else { return nil }
+        // Pin it, so the sentence keeps reading exactly as the user saw it when they marked it.
+        overrides.removeAll { $0.range.overlaps(range) }
+        overrides.append(Pick(range: range, value: text))
+        clearMark()
+        return text
+    }
+
+    // One character per finished syllable, as displayed — nil if some word of the walk does not
+    // line up one character to a syllable (a raw 注音 fallback), where a mark cannot be read off.
+    private var syllableCharacters: [Character]? {
+        var chars: [Character] = []
+        for node in nodes {
+            let text = Array(node.chosenText)
+            guard text.count == node.readingRange.count else { return nil }
+            chars.append(contentsOf: text)
+        }
+        return chars.count == finished.count ? chars : nil
     }
 
     // MARK: Output
@@ -159,6 +247,17 @@ public final class SmartZhuyinEngine {
     /// moved back onto it. The last segment is the unfinished syllable, if any.
     public var segments: [ComposingSegment] {
         var result: [ComposingSegment] = []
+        // A 自訂詞 mark: flag the whole marked stretch, across word boundaries.
+        if let range = markedRange, let chars = syllableCharacters {
+            if range.lowerBound > 0 {
+                result.append(ComposingSegment(text: String(chars[..<range.lowerBound]), isCursor: false))
+            }
+            result.append(ComposingSegment(text: String(chars[range]), isCursor: true))
+            if range.upperBound < chars.count {
+                result.append(ComposingSegment(text: String(chars[range.upperBound...]), isCursor: false))
+            }
+            return result
+        }
         for node in nodes {
             let text = node.chosenText
             guard browsing, node.readingRange.contains(cursor) else {
@@ -192,7 +291,7 @@ public final class SmartZhuyinEngine {
         return nodes.compactMap { node in
             guard node.readingRange.upperBound <= readings.count else { return nil }
             let key = readings[node.readingRange].joined(separator: "-")
-            guard index.unigrams(forKey: key).count > 1 else { return nil }
+            guard unigrams(forKey: key).count > 1 else { return nil }
             return CandidateUsage(list: .zhuyin(reading: key), candidate: node.chosenText)
         }
     }
@@ -200,7 +299,7 @@ public final class SmartZhuyinEngine {
     @discardableResult
     public func commit() -> String {
         let text = composingText
-        finished = []; current = ZhuyinSyllable(); overrides = []; nodes = []
+        finished = []; current = ZhuyinSyllable(); overrides = []; nodes = []; markAnchor = nil
         cursor = 0; browsing = false; freshTail = false; cachedPicks = nil
         return text
     }
@@ -208,6 +307,18 @@ public final class SmartZhuyinEngine {
     // MARK: Private
 
     private var finishedReadings: [String] { finished.compactMap(\.reading) }
+
+    // The model's words for a reading with the user's own phrases laid over them: 自訂詞 first,
+    // at a score no model entry reaches, then the model's, minus any the user already taught.
+    private func unigrams(forKey key: String) -> [Unigram] {
+        let model = index.unigrams(forKey: key)
+        guard let taught = userPhrases?.phrases(forKey: key), !taught.isEmpty else { return model }
+        return taught.map { Unigram(value: $0, score: UserPhraseStore.score) }
+            + model.filter { !taught.contains($0.value) }
+    }
+
+    // Longest word, in syllables, that the model or the user's phrases hold.
+    private var maxSpanLength: Int { max(index.maxSpanLength, userPhrases?.maxSpanLength ?? 1) }
 
     private func endSyllableIfComplete() {
         if current.isComplete {
@@ -239,14 +350,14 @@ public final class SmartZhuyinEngine {
         func values(over range: Range<Int>) -> [String] {
             let key = readings[range].joined(separator: "-")
             let list = CandidateListKey.zhuyin(reading: key)
-            return index.unigrams(forKey: key).map { gram in
+            return unigrams(forKey: key).map { gram in
                 (gram, usageCount(list, gram.value))
             }.sorted { lhs, rhs in
                 if lhs.1 != rhs.1 { return lhs.1 > rhs.1 }
                 let l = lhs.0.score + (lhs.0.value.first.map(userRank) ?? 0)
                 let r = rhs.0.score + (rhs.0.value.first.map(userRank) ?? 0)
                 return l != r ? l > r : lhs.0.value < rhs.0.value
-            }.map { $0.0.value }
+            }.map { $0.0.value }.taughtFirst(userPhrases?.phrases(forKey: key))
         }
 
         // 1. The word the walk uses at the cursor: picking its first entry changes nothing.
@@ -262,8 +373,8 @@ public final class SmartZhuyinEngine {
         if singles.isEmpty { add(Pick(range: here, value: readings[cursor])) }
         for value in singles { add(Pick(range: here, value: value)) }
         // 3. Longer words through this syllable, shortest first.
-        if n > 1, index.maxSpanLength > 1 {
-            for length in 2...min(index.maxSpanLength, n) {
+        if n > 1, maxSpanLength > 1 {
+            for length in 2...min(maxSpanLength, n) {
                 for start in max(0, cursor - length + 1)...min(cursor, n - length) {
                     let range = start..<(start + length)
                     for value in values(over: range) { add(Pick(range: range, value: value)) }
@@ -286,6 +397,8 @@ public final class SmartZhuyinEngine {
     private func buildNodes(readings: [String]) -> [WalkNode] {
         var result: [WalkNode] = []
         var position = 0
+        // Built per walk, not once: the user's phrases can change (and lengthen) at any time.
+        let walker = Walker(maxSpanLength: maxSpanLength, lookup: unigrams(forKey:))
         func walkFree(_ range: Range<Int>) {
             guard !range.isEmpty else { return }
             let slice = Array(readings[range])
@@ -293,8 +406,11 @@ public final class SmartZhuyinEngine {
                 let shifted = (node.readingRange.lowerBound + range.lowerBound)
                     ..< (node.readingRange.upperBound + range.lowerBound)
                 // What the user has picked before leads, as it does everywhere else.
-                let list = CandidateListKey.zhuyin(reading: readings[shifted].joined(separator: "-"))
+                // A 自訂詞 leads even that: the user taught it outright, where a pick is only a habit.
+                let key = readings[shifted].joined(separator: "-")
+                let list = CandidateListKey.zhuyin(reading: key)
                 let ordered = CandidateOrdering.ordered(node.candidates, rank: [:]) { usageCount(list, $0) }
+                    .taughtFirst(userPhrases?.phrases(forKey: key))
                 result.append(WalkNode(readingRange: shifted, candidates: ordered))
             }
         }
@@ -305,5 +421,13 @@ public final class SmartZhuyinEngine {
         }
         walkFree(position..<readings.count)
         return result
+    }
+}
+
+private extension Array where Element == String {
+    /// The same list with the user's taught phrases moved to the front, newest first.
+    func taughtFirst(_ taught: [String]?) -> [String] {
+        guard let taught, !taught.isEmpty else { return self }
+        return taught.filter(contains) + filter { !taught.contains($0) }
     }
 }

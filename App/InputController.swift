@@ -114,8 +114,10 @@ final class InputController: IMKInputController {
                     // picks the characters. Off: the classic ㄅ半, one character per syllable.
                     // The index is resident only while a controller holds it (syncSmartIndexHold).
                     if Preferences.zhuyinSmartEnabled {
+                        shared.userPhrases.reloadIfChanged()   // a hand edit of the file
                         return SmartZhuyinEngine(index: shared.zhuyinSmartIndexOrEmpty,
-                                                 layout: layout, userRank: userRank,
+                                                 layout: layout, userPhrases: shared.userPhrases,
+                                                 userRank: userRank,
                                                  usageCount: usageCount)
                     }
                     return ZhuyinEngine(table: shared.zhuyinTable, layout: layout,
@@ -233,6 +235,12 @@ final class InputController: IMKInputController {
         codeHint.target = self
         codeHint.state = Preferences.codeHintEnabled ? .on : .off
         menu.addItem(codeHint)
+
+        // 自訂詞 are taught while typing (Shift + ←/→, then Return, in 智慧注音); this opens the
+        // plain-text list so one can be removed.
+        let phrases = NSMenuItem(title: "編輯自訂詞…", action: #selector(openUserPhrases), keyEquivalent: "")
+        phrases.target = self
+        menu.addItem(phrases)
 
         // 2. Settings specific to the active input method (grouped with their method).
         // Empty for Cangjie/Simplex today; future methods supply items via methodMenuItems.
@@ -371,6 +379,20 @@ final class InputController: IMKInputController {
 
     @objc private func toggleSimplified() {
         Preferences.outputSimplifiedEnabled.toggle()
+    }
+
+    @objc private func openUserPhrases() {
+        let url = UserPhraseStore.defaultFileURL(directory: SharedResources.supportDirectory)
+        if !FileManager.default.fileExists(atPath: url.path) {
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
+                                                     withIntermediateDirectories: true,
+                                                     attributes: [.posixPermissions: 0o700])
+            let header = "# Yahoo! KeyKey 2 自訂詞 (user phrases). One per line: <reading> <phrase>.\n"
+                + "# 在智慧注音中按住 Shift 再按 ←/→ 選取文字，按 Enter 即可加入。刪除一行即可移除該詞。\n"
+            FileManager.default.createFile(atPath: url.path, contents: Data(header.utf8),
+                                           attributes: [.posixPermissions: 0o600])
+        }
+        NSWorkspace.shared.open(url)
     }
 
     @objc private func toggleCodeHint() {
@@ -634,6 +656,48 @@ final class InputController: IMKInputController {
         // Space/Return commit the whole buffer; Backspace deletes; Esc discards.
         // Runs BEFORE the Cangjie/Simplex candidate block so those semantics don't apply.
         if let phrase = engine as? PhraseComposingEngine, !engine.composingText.isEmpty {
+            // 智慧注音 自訂詞, classic Yahoo! KeyKey: Shift + ←/→ marks a stretch of the sentence and
+            // Return teaches it, so that reading produces those characters from then on. Esc drops
+            // the mark; any other key drops it and then does what it always does.
+            if let smart = engine as? SmartZhuyinEngine {
+                let held = event.modifierFlags.intersection([.shift, .control, .option, .command])
+                if held == [.shift], event.keyCode == 123 || event.keyCode == 124 {
+                    let marked = event.keyCode == 123 ? smart.extendMarkLeft() : smart.extendMarkRight()
+                    if marked {
+                        candidateHighlight = nil
+                        candidatePage = 0
+                        refresh(client)
+                        showMarkHint(smart, client)
+                    }
+                    return true
+                }
+                if smart.markedRange != nil {
+                    switch event.keyCode {
+                    case 36, 76: // Return / keypad Enter
+                        // Nothing is learned while another app holds secure input, as everywhere.
+                        if IsSecureEventInputEnabled() {
+                            smart.clearMark()
+                            InputController.modeIndicator.hideHint()
+                        } else if let text = smart.addMarkedPhrase() {
+                            InputController.modeIndicator.flash("已加入自訂詞「\(text)」",
+                                                                near: caretRect(client), for: 1.5)
+                        } else {
+                            return true   // too short or too long: the hint already says so
+                        }
+                        refresh(client)
+                        return true
+                    case 53: // Esc
+                        smart.clearMark()
+                        InputController.modeIndicator.hideHint()
+                        refresh(client)
+                        return true
+                    default:
+                        smart.clearMark()
+                        InputController.modeIndicator.hideHint()
+                        refresh(client)
+                    }
+                }
+            }
             // 智慧注音: Up/Down walk a highlight through the candidates (paging as it goes) and Space or
             // Return pick the highlighted one, exactly as its number would; Esc drops the highlight.
             // Left/Right still move the cursor, and any other key clears the highlight.
@@ -921,10 +985,12 @@ final class InputController: IMKInputController {
         // up. Hide anyway: this is the one place where being wrong strands a panel over another
         // app with no way to dismiss it, which is the whole of issue #70. Costs one orderOut.
         candidateWindow.hide()
+        InputController.modeIndicator.hideHint()
     }
 
     @discardableResult
     private func commitCurrent(to client: IMKTextInput, offerAssociations: Bool = false) -> Bool {
+        InputController.modeIndicator.hideHint()   // a 自訂詞 mark ends with its composition
         resetCompositionState()
         // Read the usage to credit BEFORE committing: commit() clears the code (倉頡/速成) or the
         // nodes (拼音) that identify which candidate list the pick came from, so afterwards there
@@ -1027,6 +1093,26 @@ final class InputController: IMKInputController {
         } else if !associations.isEmpty {
             clearAssociations()
         }
+    }
+
+    private func caretRect(_ client: IMKTextInput) -> NSRect {
+        var rect = NSRect.zero
+        client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
+        return rect
+    }
+
+    // What Return would do with the stretch now marked, shown beside the caret while it is marked.
+    private func showMarkHint(_ smart: SmartZhuyinEngine, _ client: IMKTextInput) {
+        let text = smart.markedText ?? ""
+        let hint: String
+        if smart.canAddMarkedPhrase {
+            hint = "按 Enter 將「\(text)」加入自訂詞"
+        } else if text.count < UserPhraseStore.minLength {
+            hint = "按住 Shift 再按 ← → 選取至少 \(UserPhraseStore.minLength) 個字"
+        } else {
+            hint = "自訂詞最多 \(UserPhraseStore.maxLength) 個字"
+        }
+        InputController.modeIndicator.showHint(hint, near: caretRect(client))
     }
 
     // A lone Shift tap with 中英切換鍵 = Shift: flip 中文 / English and say which one is now

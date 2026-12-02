@@ -298,8 +298,28 @@ final class ModeIndicator {
         panel.contentView = box
     }
 
-    func flash(_ text: String, near caret: NSRect, for duration: TimeInterval = 0.9) {
+    private var isHint = false
+
+    /// Show `text` beside the caret until `hideHint()` — the 自訂詞 prompt while a stretch is marked.
+    func showHint(_ text: String, near caret: NSRect) {
+        flash(text, near: caret, for: nil)
+        isHint = true
+    }
+
+    /// Take a hint down. A timed flash is left to run out on its own.
+    func hideHint() {
+        guard isHint else { return }
+        isHint = false
+        panel.orderOut(nil)
+    }
+
+    func flash(_ text: String, near caret: NSRect, for duration: TimeInterval? = 0.9) {
+        isHint = false
         label.stringValue = text
+        // One glyph (中 / 英) keeps the square badge; a sentence widens it to fit.
+        let wanted = NSSize(width: max(34, ceil(label.intrinsicContentSize.width) + 20), height: 34)
+        panel.setContentSize(wanted)
+        panel.contentView?.frame = NSRect(origin: .zero, size: wanted)
         let size = panel.frame.size
         let screen = NSScreen.screens.first { $0.frame.intersects(caret) }
             ?? NSScreen.main ?? NSScreen.screens.first
@@ -316,6 +336,8 @@ final class ModeIndicator {
         panel.orderFrontRegardless()
 
         hideWork?.cancel()
+        hideWork = nil
+        guard let duration else { return }
         let work = DispatchWorkItem { [weak self] in self?.panel.orderOut(nil) }
         hideWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: work)

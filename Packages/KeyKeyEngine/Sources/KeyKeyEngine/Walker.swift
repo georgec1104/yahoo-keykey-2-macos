@@ -23,15 +23,22 @@ public struct WalkNode: Equatable {
 /// stays linear: spans never exceed `maxSpanLength`, and callers cap the reading
 /// count (PinyinEngine.maxComposingSyllables).
 public struct Walker {
-    private let index: TonelessLanguageModelIndex
+    private let lookup: (String) -> [Unigram]
     private let maxSpan: Int
     /// Score for a raw-text fallback node — below any real log-prob, so the walk
     /// only uses it when nothing better spans that reading.
     private static let rawFallbackScore = -30.0
 
     public init(index: TonelessLanguageModelIndex) {
-        self.index = index
+        self.lookup = index.unigrams(forKey:)
         self.maxSpan = max(1, index.maxSpanLength)
+    }
+
+    /// A walk over any source of unigrams — what lets 智慧注音 lay the user's own phrases over the
+    /// model. `lookup` must return its unigrams best score first, as the index does.
+    public init(maxSpanLength: Int, lookup: @escaping (String) -> [Unigram]) {
+        self.lookup = lookup
+        self.maxSpan = max(1, maxSpanLength)
     }
 
     public func walk(readings: [String], rawSyllables: [String],
@@ -60,7 +67,7 @@ public struct Walker {
                 let i = j - L
                 if best[i] == -.greatestFiniteMagnitude { continue }
                 let key = readings[i..<j].joined(separator: "-")
-                let unis = index.unigrams(forKey: key)
+                let unis = lookup(key)
                 let spanScore: Double
                 let choice: SpanChoice
                 if unis.isEmpty {

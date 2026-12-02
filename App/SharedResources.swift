@@ -39,6 +39,7 @@ final class SharedResources {
     // The same LM keyed by full readings, tones kept, for 智慧注音. Same cost, same lifecycle:
     // resident only while a controller is in 注音 with 智慧選字 on.
     let zhuyinSmartIndexCache: RefCountedResource<TonelessLanguageModelIndex>
+    let userPhrases: UserPhraseStore
 
     // The 注音 (ㄅ半) character table, behind its OWN lock: it shares nothing with the 倉頡 set
     // below and must not be serialized behind a 倉頡版本 reload. Built on first use (see
@@ -133,6 +134,8 @@ final class SharedResources {
         // Same directory, and still live: 拼音 ranks by this store, so it is neither retired nor
         // frozen. Explicit directory, not a default, for the reason above.
         userFreq = UserFrequency(fileURL: UserFrequency.defaultFileURL(directory: Self.supportDirectory))
+        // 自訂詞 the user taught 智慧注音 (Shift + ←/→, Return). Same directory, plain text.
+        userPhrases = UserPhraseStore(fileURL: UserPhraseStore.defaultFileURL(directory: Self.supportDirectory))
 
         // Pinyin syllable map: small, always loaded; fail-safe to empty if the resource is missing.
         if let url = Bundle.main.url(forResource: "pinyin-zhuyin", withExtension: "txt"),

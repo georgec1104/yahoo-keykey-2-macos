@@ -209,6 +209,13 @@ final class SettingsModel {
         }
     }
 
+    var candidateTheme: CandidateTheme = Preferences.candidateTheme {
+        didSet {
+            guard candidateTheme != Preferences.candidateTheme else { return }
+            Preferences.candidateTheme = candidateTheme
+        }
+    }
+
     var minFontSize: Double { Double(Preferences.minFontSize) }
     var maxFontSize: Double { Double(Preferences.maxFontSize) }
 
@@ -220,6 +227,7 @@ final class SettingsModel {
         zhuyinLayout = Preferences.zhuyinLayout
         associationTrigger = Preferences.associationSelectionTrigger
         englishSwitchKey = Preferences.englishSwitchKey
+        candidateTheme = Preferences.candidateTheme
         preferencesRevision &+= 1
     }
 }

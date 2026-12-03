@@ -15,7 +15,7 @@ final class PreferencesTests: XCTestCase {
                     "codeHintEnabled", "associationSelectionTrigger", "strokeConfirmationEnabled",
                     "adaptiveCandidateOrderEnabled", "zhuyinLayout", "zhuyinSmartEnabled",
                     "shiftSpaceFullWidthSpaceEnabled", "completionsEnabled",
-                    "englishSwitchKey"] {
+                    "englishSwitchKey", "candidateTheme"] {
             defaults.removeObject(forKey: key)
         }
         super.tearDown()
@@ -162,6 +162,18 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(Preferences.englishSwitchKey, .capsLock)
     }
 
+    // MARK: candidateTheme
+
+    func testCandidateThemeDefaultsToSystemAndRoundTrips() {
+        XCTAssertEqual(Preferences.candidateTheme, .system)
+        for theme in CandidateTheme.allCases {
+            Preferences.candidateTheme = theme
+            XCTAssertEqual(Preferences.candidateTheme, theme)
+        }
+        defaults.set("zzz", forKey: "candidateTheme")   // not a valid case
+        XCTAssertEqual(Preferences.candidateTheme, .system)
+    }
+
     // MARK: associationSelectionTrigger
 
     func testAssociationTriggerRoundTrip() {
@@ -206,7 +218,7 @@ final class PreferencesTests: XCTestCase {
                     "codeHintEnabled", "associationSelectionTrigger", "strokeConfirmationEnabled",
                     "adaptiveCandidateOrderEnabled", "zhuyinLayout", "zhuyinSmartEnabled",
                     "shiftSpaceFullWidthSpaceEnabled", "completionsEnabled",
-                    "englishSwitchKey"] {
+                    "englishSwitchKey", "candidateTheme"] {
             defaults.removeObject(forKey: key)
         }
         Preferences.registerDefaults()

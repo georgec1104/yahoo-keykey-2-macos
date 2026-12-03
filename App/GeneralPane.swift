@@ -66,6 +66,12 @@ private struct GeneralPaneView: View {
                     Text("A").font(.system(size: 17))
                 }
                 .dragonAnnotation(LocalizedStringKey("\(Int(model.candidateFontSize)) pt"))
+                Picker(L("keykey.general.candidateTheme"), selection: $model.candidateTheme) {
+                    ForEach(CandidateTheme.allCases, id: \.self) { theme in
+                        Text(L("keykey.general.candidateTheme." + theme.rawValue)).tag(theme)
+                    }
+                }
+                .dragonAnnotation(LocalizedStringKey(L("keykey.general.candidateThemeHint")))
             }
 
             DragonSection(LocalizedStringKey(L("keykey.general.inputMethod"))) {

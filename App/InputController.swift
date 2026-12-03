@@ -1371,6 +1371,7 @@ final class InputController: IMKInputController {
                                  selected: associations.isEmpty
                                      ? candidateHighlight.map { $0 - candidatePage * size } : nil,
                                  deletable: deletable,
+                                 theme: Preferences.candidateTheme,
                                  near: rect)
         }
     }

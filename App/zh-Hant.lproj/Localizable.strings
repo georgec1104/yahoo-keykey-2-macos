@@ -34,6 +34,14 @@
 "keykey.general.codeHintHint" = "在候選字旁顯示該字的倉頡拆碼（例：倉 → 人口竹口），方便學習與核對。";
 "keykey.general.appearance" = "外觀";
 "keykey.general.candidateFontSize" = "候選字大小";
+"keykey.general.candidateTheme" = "候選字視窗配色";
+"keykey.general.candidateTheme.system" = "跟隨系統（淺色／深色）";
+"keykey.general.candidateTheme.paper" = "紙白";
+"keykey.general.candidateTheme.sepia" = "護眼暖色（米底深字）";
+"keykey.general.candidateTheme.graphite" = "夜間深灰";
+"keykey.general.candidateTheme.amber" = "深夜暖色（琥珀字）";
+"keykey.general.candidateTheme.vivid" = "鮮明（深藍底黃字）";
+"keykey.general.candidateThemeHint" = "明亮環境下，淺底深字最清楚；昏暗環境下，深色配色較不刺眼。「深夜暖色」的藍光最少。";
 "keykey.general.inputMethod" = "輸入方式";
 "keykey.general.cangjieVersion" = "倉頡版本";
 "keykey.general.cangjieV5" = "五代倉頡";

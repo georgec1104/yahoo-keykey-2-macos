@@ -34,6 +34,14 @@
 "keykey.general.codeHintHint" = "在候选字旁显示该字的仓颉拆码（例：仓 → 人口竹口），方便学习与核对。";
 "keykey.general.appearance" = "外观";
 "keykey.general.candidateFontSize" = "候选字大小";
+"keykey.general.candidateTheme" = "候选字窗口配色";
+"keykey.general.candidateTheme.system" = "跟随系统（浅色／深色）";
+"keykey.general.candidateTheme.paper" = "纸白";
+"keykey.general.candidateTheme.sepia" = "护眼暖色（米底深字）";
+"keykey.general.candidateTheme.graphite" = "夜间深灰";
+"keykey.general.candidateTheme.amber" = "深夜暖色（琥珀字）";
+"keykey.general.candidateTheme.vivid" = "鲜明（深蓝底黄字）";
+"keykey.general.candidateThemeHint" = "明亮环境下，浅底深字最清楚；昏暗环境下，深色配色较不刺眼。「深夜暖色」的蓝光最少。";
 "keykey.general.inputMethod" = "输入方式";
 "keykey.general.cangjieVersion" = "仓颉版本";
 "keykey.general.cangjieV5" = "五代仓颉";

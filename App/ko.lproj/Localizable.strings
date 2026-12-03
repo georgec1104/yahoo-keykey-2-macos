@@ -34,6 +34,14 @@
 "keykey.general.codeHintHint" = "후보 옆에 그 글자의 창힐 코드(예: 倉 → 人口竹口)를 표시해 분해를 익히고 확인하는 데 도움이 됩니다.";
 "keykey.general.appearance" = "모양";
 "keykey.general.candidateFontSize" = "후보 글자 크기";
+"keykey.general.candidateTheme" = "후보 창 색상";
+"keykey.general.candidateTheme.system" = "시스템 설정 따르기(라이트/다크)";
+"keykey.general.candidateTheme.paper" = "페이퍼 화이트";
+"keykey.general.candidateTheme.sepia" = "따뜻한 세피아(눈 보호)";
+"keykey.general.candidateTheme.graphite" = "그래파이트(야간)";
+"keykey.general.candidateTheme.amber" = "앰버(심야)";
+"keykey.general.candidateTheme.vivid" = "선명(남색 바탕에 노란색)";
+"keykey.general.candidateThemeHint" = "밝은 곳에서는 밝은 바탕에 어두운 글자가 가장 잘 읽히고, 어두운 곳에서는 어두운 색상이 눈부심을 줄여 줍니다. 앰버는 블루라이트가 가장 적습니다.";
 "keykey.general.inputMethod" = "입력 방식";
 "keykey.general.cangjieVersion" = "창힐 버전";
 "keykey.general.cangjieV5" = "5세대 창힐";

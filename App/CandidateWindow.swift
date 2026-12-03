@@ -21,6 +21,41 @@ final class CandidateWindow {
         static let borderAlpha: CGFloat = 0.25
     }
 
+    /// The colours of one 候選字視窗配色. `dark` picks the system appearance the box borrows for
+    /// what it does not colour itself (the divider, the shadow).
+    struct Palette {
+        let background, text, secondary, tertiary, highlight: NSColor
+        let dark: Bool
+
+        private static func hex(_ value: UInt32, alpha: CGFloat = 1) -> NSColor {
+            NSColor(srgbRed: CGFloat((value >> 16) & 0xFF) / 255, green: CGFloat((value >> 8) & 0xFF) / 255,
+                    blue: CGFloat(value & 0xFF) / 255, alpha: alpha)
+        }
+
+        /// Nil for `.system`: the window then uses the system's own colours, light or dark.
+        static func of(_ theme: CandidateTheme) -> Palette? {
+            switch theme {
+            case .system: return nil
+            case .paper:
+                return Palette(background: hex(0xFAFAF7), text: hex(0x1F1F1F), secondary: hex(0x666666),
+                               tertiary: hex(0x767676), highlight: hex(0x2F6FDE, alpha: 0.28), dark: false)
+            case .sepia:
+                return Palette(background: hex(0xF4ECD8), text: hex(0x3B2F20), secondary: hex(0x6E5E46),
+                               tertiary: hex(0x7A6A52), highlight: hex(0xC98A2B, alpha: 0.35), dark: false)
+            case .graphite:
+                return Palette(background: hex(0x1E1E1E), text: hex(0xE0E0E0), secondary: hex(0xA6A6A6),
+                               tertiary: hex(0x8C8C8C), highlight: hex(0x4C8DFF, alpha: 0.40), dark: true)
+            case .amber:
+                return Palette(background: hex(0x1F1B16), text: hex(0xF0DDB0), secondary: hex(0xB8A27A),
+                               tertiary: hex(0x9A8763), highlight: hex(0xD98E2B, alpha: 0.40), dark: true)
+            case .vivid:
+                return Palette(background: hex(0x12233F), text: hex(0xFFE066), secondary: hex(0xA9C1E6),
+                               tertiary: hex(0x8FA6CB), highlight: hex(0x3D8BFF, alpha: 0.55), dark: true)
+            }
+        }
+    }
+
+    private var palette: Palette?
     private let panel: NSPanel
     private let content = NSView()
     private let stack = NSStackView()
@@ -148,8 +183,16 @@ final class CandidateWindow {
     // the Up/Down arrows are on, which Space or Return then picks.
     func show(_ pageCandidates: [String], page: Int, pageCount: Int, fontSize: CGFloat,
               hints: [String?] = [], selected: Int? = nil, deletable: Set<Int> = [],
-              near caret: NSRect) {
+              theme: CandidateTheme = .system, near caret: NSRect) {
         deleteMarks = []
+        palette = Palette.of(theme)
+        // A fixed palette pins the matching system appearance; `.system` follows the Mac.
+        content.appearance = palette.map { NSAppearance(named: $0.dark ? .darkAqua : .aqua) } ?? nil
+        let textColor = palette?.text ?? .labelColor
+        let secondaryColor = palette?.secondary ?? .secondaryLabelColor
+        let tertiaryColor = palette?.tertiary ?? .tertiaryLabelColor
+        let highlightColor = palette?.highlight ?? NSColor.controlAccentColor.withAlphaComponent(0.35)
+        for f in [footerArrow, pageLabel] { f.textColor = secondaryColor }
         let glyphFont = NSFont.systemFont(ofSize: fontSize)
         let numFont = NSFont.monospacedDigitSystemFont(ofSize: Style.numberSize(fontSize), weight: .regular)
         let chromeFont = NSFont.systemFont(ofSize: Style.chromeSize(fontSize), weight: .medium)
@@ -167,15 +210,15 @@ final class CandidateWindow {
             let rowStart = out.length
             out.append(NSAttributedString(
                 string: "\(i + 1)\t",
-                attributes: [.font: numFont, .foregroundColor: NSColor.secondaryLabelColor]))
+                attributes: [.font: numFont, .foregroundColor: secondaryColor]))
             out.append(NSAttributedString(
                 string: cand,
-                attributes: [.font: glyphFont, .foregroundColor: NSColor.labelColor]))
+                attributes: [.font: glyphFont, .foregroundColor: textColor]))
             // Optional dimmed 倉頡-code hint after the glyph (反查/拆碼提示).
             if i < hints.count, let hint = hints[i], !hint.isEmpty {
                 out.append(NSAttributedString(
                     string: "  \(hint)",
-                    attributes: [.font: hintFont, .foregroundColor: NSColor.tertiaryLabelColor]))
+                    attributes: [.font: hintFont, .foregroundColor: tertiaryColor]))
             }
             // A clickable ✕ after a row the user may remove (a 自訂詞).
             if deletable.contains(i) {
@@ -183,11 +226,11 @@ final class CandidateWindow {
                 deleteMarks.append((i, NSRange(location: out.length, length: 1)))
                 out.append(NSAttributedString(
                     string: "✕",
-                    attributes: [.font: hintFont, .foregroundColor: NSColor.secondaryLabelColor]))
+                    attributes: [.font: hintFont, .foregroundColor: secondaryColor]))
             }
             if i == selected {
                 out.addAttribute(.backgroundColor,
-                                 value: NSColor.controlAccentColor.withAlphaComponent(0.35),
+                                 value: highlightColor,
                                  range: NSRange(location: rowStart, length: out.length - rowStart))
             }
         }
@@ -245,8 +288,8 @@ final class CandidateWindow {
     // current effective appearance each show.
     private func updateChromeColors() {
         content.effectiveAppearance.performAsCurrentDrawingAppearance {
-            content.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
-            content.layer?.borderColor = NSColor.labelColor
+            content.layer?.backgroundColor = (palette?.background ?? .windowBackgroundColor).cgColor
+            content.layer?.borderColor = (palette?.text ?? .labelColor)
                 .withAlphaComponent(Style.borderAlpha).cgColor
         }
     }

@@ -27,6 +27,18 @@ enum EnglishSwitchKey: String {
     case shift = "shift"
 }
 
+// 候選字視窗配色 (fork addition). `.system` follows the macOS light/dark appearance, as the window
+// always did; the others are fixed palettes (see CandidateWindow.Palette):
+//   • paper    — near-white with near-black text: the most legible in a bright room.
+//   • sepia    — warm cream with dark brown text: dark-on-light, with less glare and less blue.
+//   • graphite — dark grey with off-white text: for a dim room, without the halo that pure
+//                white on pure black gives.
+//   • amber    — warm near-black with amber text: the least blue light, for late at night.
+//   • vivid    — navy with bright yellow text: the most vivid; yellow on blue is easy to spot.
+enum CandidateTheme: String, CaseIterable {
+    case system, paper, sepia, graphite, amber, vivid
+}
+
 // Which 注音 keyboard the ㄅ半 engine reads keys through — 大千 (the layout printed on Taiwanese
 // keyboards, and the original Yahoo! KeyKey's default), 倚天, or 許氏. Unlike CangjieVersion and
 // AssociationTrigger above, this is NOT a second app-level enum over the same raw values: the
@@ -53,6 +65,7 @@ enum Preferences {
         static let zhuyinSmartEnabled = "zhuyinSmartEnabled"
         static let shiftSpaceFullWidthSpaceEnabled = "shiftSpaceFullWidthSpaceEnabled"
         static let englishSwitchKey = "englishSwitchKey"
+        static let candidateTheme = "candidateTheme"
     }
 
     static let minFontSize: CGFloat = 14
@@ -77,6 +90,7 @@ enum Preferences {
             Key.zhuyinSmartEnabled: false,
             Key.shiftSpaceFullWidthSpaceEnabled: false,
             Key.englishSwitchKey: EnglishSwitchKey.capsLock.rawValue,
+            Key.candidateTheme: CandidateTheme.system.rawValue,
         ])
     }
 
@@ -131,6 +145,12 @@ enum Preferences {
     static var englishSwitchKey: EnglishSwitchKey {
         get { EnglishSwitchKey(rawValue: UserDefaults.standard.string(forKey: Key.englishSwitchKey) ?? "") ?? .capsLock }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: Key.englishSwitchKey) }
+    }
+
+    // The candidate window's colours; unknown/absent follows the system appearance.
+    static var candidateTheme: CandidateTheme {
+        get { CandidateTheme(rawValue: UserDefaults.standard.string(forKey: Key.candidateTheme) ?? "") ?? .system }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: Key.candidateTheme) }
     }
 
     // Which key selects an associated phrase; unknown/absent falls back to plain number keys.

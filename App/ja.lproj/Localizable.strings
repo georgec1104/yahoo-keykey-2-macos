@@ -34,6 +34,14 @@
 "keykey.general.codeHintHint" = "候補の横にその文字の倉頡コード（例：倉 → 人口竹口）を表示し、分解の学習と確認に役立てます。";
 "keykey.general.appearance" = "外観";
 "keykey.general.candidateFontSize" = "候補の文字サイズ";
+"keykey.general.candidateTheme" = "候補ウインドウの配色";
+"keykey.general.candidateTheme.system" = "システムに合わせる（ライト／ダーク）";
+"keykey.general.candidateTheme.paper" = "ペーパーホワイト";
+"keykey.general.candidateTheme.sepia" = "暖色セピア（目にやさしい）";
+"keykey.general.candidateTheme.graphite" = "グラファイト（夜間）";
+"keykey.general.candidateTheme.amber" = "アンバー（深夜）";
+"keykey.general.candidateTheme.vivid" = "ビビッド（紺地に黄色）";
+"keykey.general.candidateThemeHint" = "明るい場所では明るい背景に暗い文字が最も読みやすく、暗い場所ではダーク系の配色がまぶしさを抑えます。アンバーはブルーライトが最も少なくなります。";
 "keykey.general.inputMethod" = "入力方式";
 "keykey.general.cangjieVersion" = "倉頡のバージョン";
 "keykey.general.cangjieV5" = "第5世代倉頡";

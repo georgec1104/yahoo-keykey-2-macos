@@ -34,6 +34,14 @@
 "keykey.general.codeHintHint" = "Show each character's Cangjie code beside the candidate (e.g. 倉 → 人口竹口) to help you learn and verify its decomposition.";
 "keykey.general.appearance" = "Appearance";
 "keykey.general.candidateFontSize" = "Candidate text size";
+"keykey.general.candidateTheme" = "Candidate window colours";
+"keykey.general.candidateTheme.system" = "Follow system (light / dark)";
+"keykey.general.candidateTheme.paper" = "Paper white";
+"keykey.general.candidateTheme.sepia" = "Warm sepia (eye comfort)";
+"keykey.general.candidateTheme.graphite" = "Graphite (night)";
+"keykey.general.candidateTheme.amber" = "Amber (late night)";
+"keykey.general.candidateTheme.vivid" = "Vivid (yellow on navy)";
+"keykey.general.candidateThemeHint" = "Dark text on a light background reads best in a bright room; the dark palettes are gentler in a dim one. Amber gives off the least blue light.";
 "keykey.general.inputMethod" = "Input Method";
 "keykey.general.cangjieVersion" = "Cangjie version";
 "keykey.general.cangjieV5" = "5th-generation Cangjie";

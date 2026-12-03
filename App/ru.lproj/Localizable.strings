@@ -34,6 +34,14 @@
 "keykey.general.codeHintHint" = "Показывать рядом с вариантом код Цанцзе каждого иероглифа (например, 倉 → 人口竹口), чтобы запоминать и проверять его разложение.";
 "keykey.general.appearance" = "Оформление";
 "keykey.general.candidateFontSize" = "Размер текста вариантов";
+"keykey.general.candidateTheme" = "Цвета окна вариантов";
+"keykey.general.candidateTheme.system" = "Как в системе (светлая / тёмная)";
+"keykey.general.candidateTheme.paper" = "Бумажно-белая";
+"keykey.general.candidateTheme.sepia" = "Тёплая сепия (комфорт для глаз)";
+"keykey.general.candidateTheme.graphite" = "Графит (ночь)";
+"keykey.general.candidateTheme.amber" = "Янтарь (поздняя ночь)";
+"keykey.general.candidateTheme.vivid" = "Яркая (жёлтый на тёмно-синем)";
+"keykey.general.candidateThemeHint" = "Тёмный текст на светлом фоне лучше читается при ярком освещении; тёмные палитры мягче в полумраке. «Янтарь» даёт меньше всего синего света.";
 "keykey.general.inputMethod" = "Метод ввода";
 "keykey.general.cangjieVersion" = "Версия Цанцзе";
 "keykey.general.cangjieV5" = "Цанцзе 5-го поколения";

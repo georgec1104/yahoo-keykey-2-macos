@@ -469,8 +469,21 @@ final class InputController: IMKInputController {
         // stranded as marked text.
         let switchKey = Preferences.englishSwitchKey
         if switchKey == .shift, InputController.shiftEnglishMode {
-            finishInProgress(client)
-            return false
+            // …unless a 智慧注音 sentence is still open: English typed then joins that sentence, so
+            // 中文 and English can be mixed in one sentence and committed together with Return.
+            // Return, Delete, arrows and the like fall through and edit the sentence as usual.
+            let smartComposing = engine is SmartZhuyinEngine && !engine.composingText.isEmpty
+            if smartComposing,
+               event.modifierFlags.intersection([.control, .option, .command]).isEmpty,
+               let chars = event.characters, chars.count == 1,
+               let ascii = chars.first?.asciiValue, (0x20...0x7E).contains(ascii),
+               typeIntoSentence(chars, client: client) {
+                return true
+            }
+            if !smartComposing {
+                finishInProgress(client)
+                return false
+            }
         }
         // In 中文 with that setting, Caps Lock is ignored: Shift alone decides the language. The
         // key is re-read as if Caps Lock were off — macOS reports the letters upper-cased, which
@@ -488,14 +501,16 @@ final class InputController: IMKInputController {
         if event.modifierFlags.contains(.shift),
            event.modifierFlags.intersection([.control, .option, .command]).isEmpty,
            let raw = event.charactersIgnoringModifiers?.first, raw.isASCII, raw.isLetter {
+            let caps = event.modifierFlags.contains(.capsLock)
+            let letter = caps ? String(raw).uppercased() : String(raw).lowercased()
+            // 智慧注音 keeps its sentence open: the letter joins it.
+            if typeIntoSentence(letter, client: client) { return true }
             if !engine.composingText.isEmpty {
                 selectFirstCandidateOnScreen()
                 _ = commitCurrent(to: client)
             } else if !associations.isEmpty {
                 clearAssociations()
             }
-            let caps = event.modifierFlags.contains(.capsLock)
-            let letter = caps ? String(raw).uppercased() : String(raw).lowercased()
             client.insertText(letter, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
             return true
         }
@@ -509,6 +524,7 @@ final class InputController: IMKInputController {
         if switchKey == .capsLock, event.modifierFlags.contains(.capsLock),
            event.modifierFlags.intersection([.control, .option, .command]).isEmpty,
            let text = capsLockEnglishText(for: event) {
+            if typeIntoSentence(text, client: client) { return true }
             if !engine.composingText.isEmpty {
                 selectFirstCandidateOnScreen()
                 _ = commitCurrent(to: client)
@@ -538,6 +554,7 @@ final class InputController: IMKInputController {
         if KeyEventPolicy.typesFullWidthSpace(enabled: Preferences.shiftSpaceFullWidthSpaceEnabled,
                                               keyCode: event.keyCode,
                                               modifierFlags: event.modifierFlags) {
+            if typeIntoSentence(KeyEventPolicy.fullWidthSpace, client: client) { return true }
             if !engine.composingText.isEmpty {
                 selectFirstCandidateOnScreen()
                 _ = commitCurrent(to: client)
@@ -754,8 +771,11 @@ final class InputController: IMKInputController {
             // 智慧注音: Space is the first-tone key while a syllable is unfinished; it commits the
             // sentence only once there is no syllable left to tone.
             if event.keyCode == 49, let smart = engine as? SmartZhuyinEngine, smart.applyFirstTone() {
-                candidatePage = 0; refresh(client); return true
+                candidatePage = 0; insertOverflow(client); refresh(client); return true
             }
+            // 智慧注音: with no syllable to tone, Space types a space INTO the sentence. Only Return
+            // commits.
+            if event.keyCode == 49, typeIntoSentence(" ", client: client) { return true }
             switch event.keyCode {
             case 123, 126: // Left / Up → previous node
                 _ = phrase.moveCursorLeft(); refresh(client); return true
@@ -798,12 +818,27 @@ final class InputController: IMKInputController {
             // Letters / apostrophe extend the composition.
             if let ch = event.characters?.first, engine.handleKey(ch) {
                 candidatePage = 0
+                insertOverflow(client)
                 refresh(client)
                 return true
             }
-            // Anything else (e.g. punctuation) commits the buffer, then passes to the app. 智慧注音
-            // ends a sentence with a mark, so that mark is converted here the way it would have
-            // been had nothing been composing.
+            // 智慧注音: a punctuation mark joins the sentence being composed instead of ending it —
+            // only Return (or Space) commits. While a syllable is unfinished the mark is refused,
+            // and swallowed, so it neither commits the sentence nor lands in the app.
+            if let smart = engine as? SmartZhuyinEngine,
+               event.modifierFlags.intersection([.control, .option, .command]).isEmpty,
+               let ch = event.characters?.first, !zhuyinClaimsKey(ch),
+               let mark = composingPunctuation(for: ch) {
+                if smart.insertMark(mark) {
+                    candidatePage = 0
+                    insertOverflow(client)
+                    refresh(client)
+                }
+                return true
+            }
+            // Anything else commits the buffer, then passes to the app. A mark that could not
+            // join the sentence (one written with more than one character) is converted here the
+            // way it would have been had nothing been composing.
             _ = commitCurrent(to: client)
             if engine is SmartZhuyinEngine, Preferences.fullWidthPunctuationEnabled,
                let ch = event.characters?.first, !zhuyinClaimsKey(ch),
@@ -971,7 +1006,9 @@ final class InputController: IMKInputController {
     private func pickCandidate(_ index: Int, phrase: PhraseComposingEngine, client: IMKTextInput) -> Bool {
         engine.selectCandidate(index)
         candidateHighlight = nil
-        if phrase.moveCursorRight() {
+        // 智慧注音: a pick only chooses the character. Picking the last one of the sentence leaves
+        // the sentence open, like any other pick — Return commits it, nothing else does.
+        if phrase.moveCursorRight() || engine is SmartZhuyinEngine {
             candidatePage = 0
             refresh(client)
             return true
@@ -1078,6 +1115,48 @@ final class InputController: IMKInputController {
 
     // The full-width mark 注音 puts on this key, or nil to fall back to the shared table. Only
     // 注音 moves any: `<` and `>` carry ，and 。 there, because `,` and `.` type 注音 symbols.
+    // The mark a punctuation key adds to a 智慧注音 sentence in progress: its full-width form when
+    // 全形標點 is on, the key's own symbol otherwise. Nil for anything that is not punctuation, and
+    // for a mark written with more than one character.
+    private func composingPunctuation(for ch: Character) -> Character? {
+        if Preferences.fullWidthPunctuationEnabled,
+           let full = zhuyinPunctuation(for: ch) ?? Punctuation.fullWidth(for: ch) {
+            return full.count == 1 ? full.first : nil
+        }
+        return ch.isASCII && (ch.isPunctuation || ch.isSymbol) ? ch : nil
+    }
+
+    // Add text typed as English (a letter, digit, symbol or space) to the 智慧注音 sentence in
+    // progress, instead of committing the sentence first. False — nothing done — when there is no
+    // such sentence. A syllable left unfinished is dropped: raw 注音 cannot sit mid-sentence.
+    private func typeIntoSentence(_ text: String, client: IMKTextInput) -> Bool {
+        guard let smart = engine as? SmartZhuyinEngine, !engine.composingText.isEmpty else { return false }
+        smart.discardUnfinishedSyllable()
+        for ch in text { smart.insertMark(ch) }
+        candidateHighlight = nil
+        candidatePage = 0
+        InputController.modeIndicator.hideHint()
+        insertOverflow(client)
+        refresh(client)
+        return true
+    }
+
+    // 智慧注音 holds a bounded sentence: typing past the bound pushes its oldest words out of the
+    // front. Insert them as settled text (the caller then redraws the rest as marked text) and
+    // credit them exactly as a commit would.
+    private func insertOverflow(_ client: IMKTextInput) {
+        guard let smart = engine as? SmartZhuyinEngine, let spill = smart.takeOverflow(),
+              !spill.text.isEmpty else { return }
+        client.insertText(applyHanConvert(spill.text),
+                          replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+        let learning = AdaptiveCandidateOrder.recordsLearning(
+            enabled: Preferences.adaptiveCandidateOrderEnabled,
+            secureEventInput: IsSecureEventInputEnabled())
+        for usage in AdaptiveCandidateOrder.usageToRecord(spill.usage, enabled: learning) {
+            candidateUsage.record(usage.candidate, in: usage.list)
+        }
+    }
+
     private func zhuyinPunctuation(for ch: Character) -> String? {
         guard engine is ZhuyinEngine || engine is SmartZhuyinEngine else { return nil }
         return ZhuyinPunctuation.fullWidth(for: ch, layout: Preferences.zhuyinLayout)
@@ -1159,7 +1238,8 @@ final class InputController: IMKInputController {
     // A lone Shift tap with 中英切換鍵 = Shift: flip 中文 / English and say which one is now
     // active, next to the caret, since nothing else on screen shows it.
     private func toggleShiftEnglishMode(_ client: IMKTextInput) {
-        finishInProgress(client)
+        // A 智慧注音 sentence in progress stays open across the switch (English joins it).
+        if !(engine is SmartZhuyinEngine) || engine.composingText.isEmpty { finishInProgress(client) }
         InputController.shiftEnglishMode.toggle()
         var rect = NSRect.zero
         client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)

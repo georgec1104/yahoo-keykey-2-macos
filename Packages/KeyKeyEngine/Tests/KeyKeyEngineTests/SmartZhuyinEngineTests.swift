@@ -332,4 +332,73 @@ final class SmartZhuyinEngineTests: XCTestCase {
         e.backspace()
         XCTAssertEqual(e.composingText, "我")
     }
+
+    // MARK: Punctuation inside the sentence, and the bounded buffer
+
+    func testAMarkJoinsTheSentenceInsteadOfEndingIt() {
+        let e = engine()
+        type("nefhwf", into: e)                    // 你好
+        XCTAssertTrue(e.insertMark("，"))
+        XCTAssertEqual(e.composingText, "你好，")
+        XCTAssertTrue(e.candidates.isEmpty, "a mark has nothing to choose between")
+        XCTAssertNil(e.cursorReading)
+        type("xhfcj", into: e)                     // 我是 — walked on its own side of the mark
+        XCTAssertEqual(e.composingText, "你好，我是")
+        XCTAssertEqual(e.commit(), "你好，我是")
+    }
+
+    func testAMarkIsRefusedWhileASyllableIsUnfinished() {
+        let e = engine()
+        type("ne", into: e)                        // ㄋㄧ, no tone yet
+        XCTAssertFalse(e.insertMark("，"))
+        XCTAssertEqual(e.composingText, "ㄋㄧ")
+    }
+
+    func testBackspaceDeletesAMarkWhole() {
+        let e = engine()
+        type("nefhwf", into: e)
+        e.insertMark("。")
+        e.backspace()
+        XCTAssertEqual(e.composingText, "你好")
+        e.backspace()
+        XCTAssertEqual(e.composingText, "你", "好 was not fresh any more: deleted whole")
+    }
+
+    func testAMarkCannotBePartOfATaughtPhrase() {
+        let store = UserPhraseStore()
+        let e = engine(phrases: store)
+        type("nef", into: e)
+        e.insertMark("，")
+        XCTAssertTrue(e.extendMarkLeft())
+        XCTAssertTrue(e.extendMarkLeft())
+        XCTAssertEqual(e.markedText, "你，")
+        XCTAssertFalse(e.canAddMarkedPhrase)
+        XCTAssertNil(e.addMarkedPhrase())
+        XCTAssertTrue(store.isEmpty)
+    }
+
+    func testTypingPastTheCapPushesTheOldestWordOutOfTheFront() {
+        let e = engine()
+        let cap = SmartZhuyinEngine.maxComposingSyllables
+        for _ in 0..<cap { type("xhf", into: e) }  // 我 × cap
+        XCTAssertNil(e.takeOverflow())
+        XCTAssertEqual(e.composingText.count, cap)
+        type("cj", into: e)                        // one more: 是
+        guard let spill = e.takeOverflow() else { return XCTFail("nothing was pushed out") }
+        XCTAssertFalse(spill.text.isEmpty)
+        XCTAssertLessThanOrEqual(e.composingText.count, cap)
+        XCTAssertEqual(spill.text + e.composingText, String(repeating: "我", count: cap - 1) + "我是")
+        XCTAssertNil(e.takeOverflow(), "taken once")
+    }
+
+    func testEnglishAndSpacesJoinTheSentenceAndAnUnfinishedSyllableIsDropped() {
+        let e = engine()
+        type("nefhwfx", into: e)                   // 你好 + an unfinished ㄨ
+        e.discardUnfinishedSyllable()
+        XCTAssertEqual(e.composingText, "你好")
+        for ch in " Mac " { XCTAssertTrue(e.insertMark(ch)) }
+        type("xhfcj", into: e)                     // 我是
+        XCTAssertEqual(e.composingText, "你好 Mac 我是")
+        XCTAssertEqual(e.commit(), "你好 Mac 我是")
+    }
 }

@@ -1283,7 +1283,12 @@ final class InputController: IMKInputController {
     private func refresh(_ client: IMKTextInput) {
         let composing = engine.composingText
         let noRange = NSRange(location: NSNotFound, length: NSNotFound)
-        let segments = (engine as? SmartZhuyinEngine)?.composingSegments ?? []
+        let smartEngine = engine as? SmartZhuyinEngine
+        let segments = smartEngine?.composingSegments ?? []
+        // 智慧注音: the caret is where the next key lands — mid-sentence once the cursor has been
+        // moved back, so the user sees where typing will go in.
+        let typingCaret = smartEngine.map { String(composing.prefix($0.caretOffset)).utf16.count }
+            ?? composing.utf16.count
         if segments.contains(where: \.isCursor) {
             // 智慧注音, with the cursor moved back onto a word: draw that word in the system's
             // selected-clause style (thick underline, tinted) and put the caret at its end, so it
@@ -1301,11 +1306,12 @@ final class InputController: IMKInputController {
                 marked.append(NSAttributedString(string: seg.text, attributes: attrs))
                 if seg.isCursor { caret = marked.length }
             }
+            if smartEngine?.markedRange == nil { caret = typingCaret }
             client.setMarkedText(marked, selectionRange: NSRange(location: caret, length: 0),
                                  replacementRange: noRange)
         } else {
             client.setMarkedText(composing,
-                                 selectionRange: NSRange(location: composing.utf16.count, length: 0),
+                                 selectionRange: NSRange(location: typingCaret, length: 0),
                                  replacementRange: noRange)
         }
         // In association mode show the suggested phrases (paged); otherwise show engine candidates.

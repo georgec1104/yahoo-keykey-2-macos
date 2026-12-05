@@ -231,8 +231,9 @@ final class SmartZhuyinEngineTests: XCTestCase {
         XCTAssertEqual(e.segments, [ComposingSegment(text: "我", isCursor: true),
                                     ComposingSegment(text: "是", isCursor: false)],
                        "inside a word, only the character under the cursor is marked")
-        type("cj", into: e)                        // typing goes on at the end again
-        XCTAssertTrue(e.segments.allSatisfy { !$0.isCursor })
+        type("cj", into: e)                        // typing goes in at the cursor, after 我
+        XCTAssertEqual(e.composingText.count, 3)
+        XCTAssertEqual(e.caretOffset, 2)
     }
 
     // The reported case: the model joins 太長 into one word, but 長 must still be correctable to 常.
@@ -400,5 +401,48 @@ final class SmartZhuyinEngineTests: XCTestCase {
         type("xhfcj", into: e)                     // 我是
         XCTAssertEqual(e.composingText, "你好 Mac 我是")
         XCTAssertEqual(e.commit(), "你好 Mac 我是")
+    }
+
+    // MARK: Typing at the cursor
+
+    func testTypingGoesInAfterTheCharacterTheCursorIsOn() {
+        let lm = "ㄋㄧˇ 你 -3.0\nㄏㄠˇ 好 -3.0\nㄨㄛˇ 我 -2.0\nㄕˋ 是 -2.5"
+        let e = SmartZhuyinEngine(index: TonelessLanguageModelIndex(text: lm, keepTones: true), layout: .hsu)
+        type("nefhwf", into: e)                    // 你好
+        XCTAssertEqual(e.caretOffset, 2)
+        XCTAssertTrue(e.moveCursorLeft())          // caret after 你
+        XCTAssertEqual(e.caretOffset, 1)
+        type("xh", into: e)                        // an unfinished ㄨㄛ shows where it will land
+        XCTAssertEqual(e.composingText, "你ㄨㄛ好")
+        type("f", into: e)
+        XCTAssertEqual(e.composingText, "你我好")
+        XCTAssertEqual(e.caretOffset, 2)
+        type("cj", into: e)                        // typing carries on from there
+        XCTAssertEqual(e.composingText, "你我是好")
+        XCTAssertTrue(e.insertMark("，"))
+        XCTAssertEqual(e.composingText, "你我是，好")
+        e.backspace(); e.backspace()               // the mark, then 是 (no longer fresh: whole)
+        XCTAssertEqual(e.composingText, "你我好")
+        XCTAssertEqual(e.caretOffset, 2)
+    }
+
+    func testTheCaretCanGoToTheVeryFront() {
+        let lm = "ㄋㄧˇ 你 -3.0\nㄏㄠˇ 好 -3.0\nㄨㄛˇ 我 -2.0"
+        let e = SmartZhuyinEngine(index: TonelessLanguageModelIndex(text: lm, keepTones: true), layout: .hsu)
+        type("nefhwf", into: e)                    // 你好
+        XCTAssertTrue(e.moveCursorLeft())
+        XCTAssertTrue(e.moveCursorLeft())          // past 你: the very front
+        XCTAssertFalse(e.moveCursorLeft())
+        XCTAssertEqual(e.caretOffset, 0)
+        XCTAssertTrue(e.candidates.isEmpty)
+        e.backspace()                              // nothing before the caret
+        XCTAssertEqual(e.composingText, "你好")
+        type("xhf", into: e)
+        XCTAssertEqual(e.composingText, "我你好")
+        XCTAssertEqual(e.caretOffset, 1)
+        XCTAssertTrue(e.moveCursorRight())
+        XCTAssertTrue(e.moveCursorRight())         // back on the last character: the end again
+        type("xhf", into: e)
+        XCTAssertEqual(e.composingText, "我你好我")
     }
 }

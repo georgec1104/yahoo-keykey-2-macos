@@ -67,6 +67,9 @@ public final class SmartZhuyinEngine {
     // True once the user has moved the cursor off the end to revisit a character. Only then is a
     // character marked: while typing at the end the cursor is the end, and marking is noise.
     private var browsing = false
+    // True when the cursor has been moved past the first character: the caret sits at the very
+    // front of the sentence, on no character, so what is typed next goes in before everything.
+    private var atFront = false
     // True while the last finished syllable is the one just completed, with nothing typed since.
     // Only that one is taken back into 注音 by Backspace; the ones before it are deleted whole.
     private var freshTail = false
@@ -92,7 +95,6 @@ public final class SmartZhuyinEngine {
     public func handleKey(_ key: Character) -> Bool {
         guard let next = layout.combine(key, into: current) else { return false }
         markAnchor = nil
-        browsing = false
         freshTail = false
         current = next
         endSyllableIfComplete()
@@ -109,7 +111,6 @@ public final class SmartZhuyinEngine {
     public func applyFirstTone() -> Bool {
         guard !current.isComplete, current.applyFirstTone() else { return false }
         markAnchor = nil
-        browsing = false
         endSyllableIfComplete()
         return true
     }
@@ -130,12 +131,8 @@ public final class SmartZhuyinEngine {
     public func insertMark(_ mark: Character) -> Bool {
         guard current.isEmpty, mark != Self.markPrefix else { return false }
         markAnchor = nil
-        browsing = false
         freshTail = false
-        finished.append(.mark(mark))
-        cursor = Int.max
-        rewalk()
-        spillOverflow()
+        insert(.mark(mark))
         return true
     }
 
@@ -150,17 +147,35 @@ public final class SmartZhuyinEngine {
     /// tone off, so a wrong tone is one key to fix; after that, and for every character before it,
     /// Backspace deletes the whole character — walking back through each one's 注音 would take
     /// several keys apiece for something already settled.
+    ///
+    /// With the cursor moved back into the sentence, it deletes the character the cursor is on —
+    /// the one before the caret — and nothing when the caret is at the very front.
     public func backspace() {
         markAnchor = nil
-        browsing = false
-        if current.isEmpty {
-            guard let last = finished.popLast() else { return }
-            if freshTail, case .syllable(let syllable) = last { current = layout.backspaced(syllable) }
-            freshTail = false
-        } else {
+        if !current.isEmpty {
             current = layout.backspaced(current)
+            rewalk()
+            return
         }
-        cursor = Int.max
+        guard !atFront, !finished.isEmpty else { return }
+        let at = browsing ? min(max(0, cursor), finished.count - 1) : finished.count - 1
+        let removed = finished.remove(at: at)
+        overrides = overrides.compactMap { pin in
+            if pin.range.upperBound <= at { return pin }
+            if pin.range.lowerBound > at {
+                return Pick(range: (pin.range.lowerBound - 1)..<(pin.range.upperBound - 1), value: pin.value)
+            }
+            return nil   // the pin ran through the deleted character
+        }
+        if freshTail, case .syllable(let syllable) = removed { current = layout.backspaced(syllable) }
+        freshTail = false
+        if finished.isEmpty {
+            browsing = false
+        } else if browsing {
+            if at == 0 { atFront = true; cursor = 0 } else { cursor = at - 1 }
+        } else {
+            cursor = Int.max
+        }
         rewalk()
     }
 
@@ -168,12 +183,12 @@ public final class SmartZhuyinEngine {
 
     /// Candidates for the syllable under the cursor (empty if there is none, and while a stretch
     /// is marked for 自訂詞 — the keys then address the mark, not a pick).
-    public var candidates: [String] { markAnchor == nil ? picks.map(\.value) : [] }
+    public var candidates: [String] { markAnchor == nil && !atFront ? picks.map(\.value) : [] }
 
     /// The 注音 reading of the syllable under the cursor, or nil.
     public var cursorReading: String? {
-        guard cursor >= 0, cursor < finished.count, case .syllable(let syllable) = finished[cursor]
-        else { return nil }
+        guard !atFront, cursor >= 0, cursor < finished.count,
+              case .syllable(let syllable) = finished[cursor] else { return nil }
         return syllable.reading
     }
 
@@ -189,11 +204,14 @@ public final class SmartZhuyinEngine {
         rewalk()
     }
 
+    /// The caret sits just after the character the cursor is on, and what is typed next goes in
+    /// there. One more step left from the first character puts the caret at the very front.
     @discardableResult
     public func moveCursorLeft() -> Bool {
         markAnchor = nil
-        guard cursor > 0 else { return false }
-        cursor -= 1
+        freshTail = false
+        guard !atFront, !finished.isEmpty else { return false }
+        if cursor > 0 { cursor -= 1 } else { atFront = true }
         browsing = true
         cachedPicks = nil
         return true
@@ -202,6 +220,14 @@ public final class SmartZhuyinEngine {
     @discardableResult
     public func moveCursorRight() -> Bool {
         markAnchor = nil
+        freshTail = false
+        if atFront {
+            atFront = false
+            cursor = 0
+            browsing = true
+            cachedPicks = nil
+            return true
+        }
         guard cursor < finished.count - 1 else { return false }
         cursor += 1
         browsing = true
@@ -224,6 +250,8 @@ public final class SmartZhuyinEngine {
 
     private func extendMark(by step: Int) -> Bool {
         guard !finished.isEmpty, current.isEmpty else { return false }
+        atFront = false
+        freshTail = false
         if markAnchor == nil {
             markAnchor = cursor
             if browsing { cursor = min(max(0, cursor + step), finished.count - 1) }
@@ -259,6 +287,7 @@ public final class SmartZhuyinEngine {
         guard markAnchor != nil else { return }
         markAnchor = nil
         browsing = false
+        atFront = false
         cursor = Int.max
         rewalk()
     }
@@ -312,7 +341,53 @@ public final class SmartZhuyinEngine {
 
     /// The sentence so far, then the 注音 of the syllable still being typed.
     public var composingText: String {
-        nodes.map(\.chosenText).joined() + current.displayText
+        var text = nodes.map(\.chosenText).joined()
+        let offset = min(characterOffset(ofSyllable: insertionIndex), text.count)
+        text.insert(contentsOf: current.displayText, at: text.index(text.startIndex, offsetBy: offset))
+        return text
+    }
+
+    /// Where the caret sits in `composingText`, in characters: where the next key lands.
+    public var caretOffset: Int {
+        characterOffset(ofSyllable: insertionIndex) + current.displayText.count
+    }
+
+    // Where the next syllable or mark goes: after the character the cursor is on once the user
+    // has moved back into the sentence, at the end otherwise.
+    private var insertionIndex: Int {
+        if atFront { return 0 }
+        return browsing ? min(max(0, cursor) + 1, finished.count) : finished.count
+    }
+
+    // How many displayed characters come before the syllable at `index`.
+    private func characterOffset(ofSyllable index: Int) -> Int {
+        var offset = 0
+        for node in nodes {
+            if node.readingRange.upperBound <= index {
+                offset += node.chosenText.count
+            } else if node.readingRange.lowerBound < index {
+                offset += index - node.readingRange.lowerBound   // inside a word: one character a syllable
+            }
+        }
+        return offset
+    }
+
+    private func insert(_ unit: Unit) {
+        let at = insertionIndex
+        finished.insert(unit, at: at)
+        // Pins after the new character move along; a pin it lands inside is split, so dropped.
+        overrides = overrides.compactMap { pin in
+            if pin.range.upperBound <= at { return pin }
+            if pin.range.lowerBound >= at {
+                return Pick(range: (pin.range.lowerBound + 1)..<(pin.range.upperBound + 1), value: pin.value)
+            }
+            return nil
+        }
+        atFront = false
+        cursor = at
+        if at >= finished.count - 1 { browsing = false }
+        rewalk()
+        spillOverflow()
     }
 
     /// The marked text split up, with the character under the cursor flagged once the user has
@@ -332,7 +407,7 @@ public final class SmartZhuyinEngine {
         }
         for node in nodes {
             let text = node.chosenText
-            guard browsing, node.readingRange.contains(cursor) else {
+            guard browsing, !atFront, node.readingRange.contains(cursor) else {
                 result.append(ComposingSegment(text: text, isCursor: false))
                 continue
             }
@@ -349,8 +424,28 @@ public final class SmartZhuyinEngine {
                 result.append(ComposingSegment(text: text, isCursor: true))
             }
         }
-        if !current.isEmpty { result.append(ComposingSegment(text: current.displayText, isCursor: false)) }
-        return result
+        guard !current.isEmpty else { return result }
+        // The unfinished syllable shows where it will land: split the segment the caret is in.
+        let typing = ComposingSegment(text: current.displayText, isCursor: false)
+        var remaining = characterOffset(ofSyllable: insertionIndex)
+        var placed: [ComposingSegment] = []
+        var done = false
+        for segment in result {
+            if done || remaining >= segment.text.count {
+                if !done { remaining -= segment.text.count }
+                placed.append(segment)
+                continue
+            }
+            let chars = Array(segment.text)
+            if remaining > 0 {
+                placed.append(ComposingSegment(text: String(chars[..<remaining]), isCursor: segment.isCursor))
+            }
+            placed.append(typing)
+            placed.append(ComposingSegment(text: String(chars[remaining...]), isCursor: segment.isCursor))
+            done = true
+        }
+        if !done { placed.append(typing) }
+        return placed
     }
 
     /// What a commit right now would credit: every word of the sentence, in the list for its
@@ -374,7 +469,7 @@ public final class SmartZhuyinEngine {
     public func commit() -> String {
         let text = composingText
         finished = []; current = ZhuyinSyllable(); overrides = []; nodes = []; markAnchor = nil
-        cursor = 0; browsing = false; freshTail = false; cachedPicks = nil; overflow = nil
+        cursor = 0; browsing = false; atFront = false; freshTail = false; cachedPicks = nil; overflow = nil
         return text
     }
 
@@ -401,14 +496,13 @@ public final class SmartZhuyinEngine {
 
     private func endSyllableIfComplete() {
         if current.isComplete {
-            finished.append(.syllable(current))
+            let syllable = current
             current = ZhuyinSyllable()
+            insert(.syllable(syllable))
             freshTail = true
+        } else {
+            rewalk()
         }
-        // Typing always goes on at the end of the sentence.
-        cursor = Int.max
-        rewalk()
-        spillOverflow()
     }
 
     // Past the cap, the oldest words leave the front — whole words, as the walk has them — and
@@ -425,7 +519,7 @@ public final class SmartZhuyinEngine {
                     : Pick(range: (pin.range.lowerBound - length)..<(pin.range.upperBound - length),
                            value: pin.value)
             }
-            cursor = Int.max
+            cursor = browsing ? max(0, cursor - length) : Int.max
             rewalk()
         }
     }

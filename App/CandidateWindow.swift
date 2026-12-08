@@ -440,3 +440,74 @@ final class ModeIndicator {
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: work)
     }
 }
+
+// A second menu-bar icon that says which language the next key types (fork addition): a white 中 on
+// black in 中文, a white A on black in English. macOS fixes an input source's own menu-bar icon, so
+// this one sits beside it. It is shown only while this input method is the one receiving keys.
+final class ModeStatusItem {
+    private var item: NSStatusItem?
+    private var hideWork: DispatchWorkItem?
+    private var shownEnglish: Bool?
+
+    private static func image(_ letter: String) -> NSImage {
+        let size = NSSize(width: 20, height: 18)
+        let image = NSImage(size: size, flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 4.5, yRadius: 4.5).fill()
+            let text = NSAttributedString(string: letter, attributes: [
+                .font: NSFont.systemFont(ofSize: 13, weight: .bold),
+                .foregroundColor: NSColor.white,
+            ])
+            let bounds = text.size()
+            text.draw(at: NSPoint(x: rect.midX - bounds.width / 2, y: rect.midY - bounds.height / 2))
+            return true
+        }
+        image.isTemplate = false
+        return image
+    }
+    private static let autosaveName = "KeyKeyMode"
+    private static let chinese = image("中")
+    private static let english = image("A")
+
+    /// Show the icon for the mode (creating it on first use), cancelling any pending hide.
+    func show(english: Bool) {
+        hideWork?.cancel()
+        hideWork = nil
+        if item == nil {
+            // A new status item is placed at the far left, where a crowded menu bar (or the
+            // notch) hides it. Unless the user has since moved it, start it beside the input
+            // menu — positions are measured from the screen's right edge.
+            let positionKey = "NSStatusItem Preferred Position \(Self.autosaveName)"
+            if UserDefaults.standard.object(forKey: positionKey) == nil {
+                let inputMenu = UserDefaults(suiteName: "com.apple.TextInputMenuAgent")?
+                    .double(forKey: "NSStatusItem Preferred Position Item-0") ?? 0
+                UserDefaults.standard.set((inputMenu > 0 ? inputMenu : 300) + 20, forKey: positionKey)
+            }
+            let created = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            created.autosaveName = Self.autosaveName
+            created.isVisible = true
+            item = created
+            shownEnglish = nil
+            NSLog("YahooKeyKey: mode status item created (button: \(created.button != nil))")
+        }
+        guard shownEnglish != english, let button = item?.button else { return }
+        shownEnglish = english
+        button.image = english ? Self.english : Self.chinese
+        button.toolTip = english ? "Yahoo! KeyKey：英文" : "Yahoo! KeyKey：中文"
+        button.setAccessibilityLabel(english ? "英文輸入" : "中文輸入")
+    }
+
+    /// Take the icon down shortly — unless `show` is called first, as it is when focus only moves
+    /// from one app to another with this input method still selected.
+    func hideSoon() {
+        hideWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, let item = self.item else { return }
+            NSStatusBar.system.removeStatusItem(item)
+            self.item = nil
+            self.shownEnglish = nil
+        }
+        hideWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
+    }
+}

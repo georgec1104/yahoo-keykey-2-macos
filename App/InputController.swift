@@ -35,6 +35,22 @@ final class InputController: IMKInputController {
     // Caps Lock does, and the single indicator always tells the truth.
     private static var shiftEnglishMode = false
     private static let modeIndicator = ModeIndicator()
+    private static let modeStatusItem = ModeStatusItem()
+
+    // Whether the next key types English: after a Shift tap, or with Caps Lock on, whichever key
+    // the 中英切換鍵 setting names.
+    private static func isEnglishMode(capsLock: Bool) -> Bool {
+        Preferences.englishSwitchKey == .shift ? shiftEnglishMode : capsLock
+    }
+
+    private static func updateModeStatusItem(capsLock: Bool = NSEvent.modifierFlags.contains(.capsLock)) {
+        modeStatusItem.show(english: isEnglishMode(capsLock: capsLock))
+    }
+
+    override func activateServer(_ sender: Any!) {
+        super.activateServer(sender)
+        InputController.updateModeStatusItem()
+    }
     private var shiftTap = ShiftTapDetector()
     // Current candidate page (9 per page) for the active composition; reused for association paging.
     private var candidatePage = 0
@@ -452,10 +468,12 @@ final class InputController: IMKInputController {
             let tapped = shiftTap.flagsChanged(keyCode: event.keyCode, modifierFlags: event.modifierFlags,
                                                timestamp: event.timestamp)
             if tapped, Preferences.englishSwitchKey == .shift { toggleShiftEnglishMode(client) }
+            InputController.updateModeStatusItem(capsLock: event.modifierFlags.contains(.capsLock))
             return false   // a modifier change is never consumed
         }
         guard event.type == .keyDown else { return false }
         shiftTap.keyDown()
+        InputController.updateModeStatusItem(capsLock: event.modifierFlags.contains(.capsLock))
 
         // ⌘/⌃ combinations (⌘C copy, ⌘X cut, ⌘V paste, ⌃A …) are app/system shortcuts, never IME
         // input, so hand them straight back to the app. Without this the engine would treat ⌘C's
@@ -1028,6 +1046,7 @@ final class InputController: IMKInputController {
     // switching back to English, and unreachable because the keys that dismiss it now go to the
     // other app (issue #70). End the session with nothing on screen.
     override func deactivateServer(_ sender: Any!) {
+        InputController.modeStatusItem.hideSoon()
         switch SessionEndPolicy.action(hasComposition: !engine.composingText.isEmpty,
                                        hasAssociations: !associations.isEmpty) {
         case .idle:
